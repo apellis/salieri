@@ -10,6 +10,7 @@ def test_doctor_runs_clean_here(capsys):
     assert doctor.main() == 0
     out = capsys.readouterr().out
     assert "PASS python" in out
+    assert "PASS expanded instruments" in out
     assert "PASS render encode" in out
     assert out.strip().endswith("all required checks passed")
 

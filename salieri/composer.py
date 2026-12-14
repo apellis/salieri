@@ -10,6 +10,7 @@ from typing import Callable
 
 import anthropic
 
+from salieri.api.instruments import instrument_catalog_text
 from salieri.music.score import canonicalize
 
 # Admin-only cost bookkeeping. USD per million tokens (input, output, cache read, 5-minute cache write),
@@ -90,15 +91,16 @@ Score JSON (what you write; code turns it into exact notes):
   ]
 }
 - t and d are in quarter-note beats from the start of the excerpt, as integers or fractions ("3/2").
-- instruments: piano, electric_piano, steel_guitar, nylon_guitar, electric_guitar, baritone_guitar, bass, synth_pad.
-  Keyboards are piano unless the user asks for an electric piano (Rhodes) or a pad.
+- Use instrument IDs from the installed palette below. Score the instruments the user asks for; for broad terms
+  such as "horns", choose the actual brass or reeds that fit the idiom. Use playable concert pitches and say so
+  if you substitute for a sound that isn't installed. Use piano for an unspecified keyboard part.
 - tunings by name (E standard, Drop D, DADGAD, FACGCE, EAEABE, Open E, Bass EADG, Baritone A standard)
   or as a list of open strings low to high, e.g. ["D2","A2","D3","F#3","A3","D4"]. capo: integer, optional.
 - Fretted parts: "shape" is frets low string to high string, space-separated, x = not played (and damped).
   Single notes use {"s": string, "f": fret} with string 1 = the HIGHEST-pitched string. Add "p" (the pitch you
   intend, e.g. "Bb3") whenever you can: code checks that the fret really produces it. Spell pitches as you mean them.
 - Open strings ring until struck again or damped; fretted notes stop when their duration ends unless "ring": true.
-- Piano-type parts: notes are {"p": "E4"}; a note may carry its own "d" or offset "dt".
+- Non-fretted parts: notes are {"p": "E4"}; a note may carry its own "d" or offset "dt".
 - strum: none | down | up. vel: 1 soft, 2 medium, 3 hard. Arpeggiate by writing separate events.
 - Form: for anything with more than one section, add "sections" (written once each, in order) and "form" (the
   order they are played, repeats included), and give every event "sec" with t counted from that section's start:
@@ -268,7 +270,8 @@ def compose(context: str, user_text: str, cost: int, profile: str, progress=lamb
     later in the turn never loses what was already spent. budget_usd stops the turn once it has spent that much."""
     tier = tier or tier_for(cost)  # an explicit tier is for experiments (e.g. effort comparisons)
     client = client or anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
-    system = SYSTEM.replace("{format}", SCORE_FORMAT).replace(
+    score_format = SCORE_FORMAT + "\nInstalled instruments:\n" + instrument_catalog_text(audio_only=True)
+    system = SYSTEM.replace("{format}", score_format).replace(
         "{profile}", ("About the user (personal memory):\n" + profile) if profile else "")
     usage = Usage(tier.model)
     messages: list[dict] = [{"role": "user", "content": [

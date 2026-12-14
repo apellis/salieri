@@ -11,6 +11,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+from fractions import Fraction
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SAMPLE_SETS = ["meta-piano", "meta-steel-guitar", "meta-nylon-guitar",
@@ -63,6 +64,26 @@ def main() -> int:
             _line("FAIL", f"samples {name}", "not installed")
     if missing:
         print("     fix: uv run python scripts/fetch_samples.py", flush=True)
+
+    # Loading the library alone does not prove that this FluidSynth build can decode SF3.
+    try:
+        import numpy as np
+        from salieri import soundfont
+        from salieri.music.instrument_presets import SOUNDFONT_PRESETS
+        from salieri.music.pitch import Pitch
+        from salieri.music.score import Note
+        from salieri.render import SR
+
+        bus = np.zeros((SR, 2), dtype=np.float32)
+        notes = [Note("horn", Fraction(0), Fraction(1, 2), Pitch.parse("G4"))]
+        soundfont.render_parts(samples / soundfont.BANK_FILE,
+                               [(SOUNDFONT_PRESETS["french_horn"].program, notes, bus)], SR, 1.0)
+        if not np.isfinite(bus).all() or not np.any(bus):
+            raise RuntimeError("French horn produced no usable audio")
+    except (ImportError, RuntimeError, OSError) as e:
+        _line("FAIL", "expanded instruments", str(e))
+    else:
+        _line("PASS", "expanded instruments", "FluidSynth rendered a French horn note from the sample bank")
 
     import claude_agent_sdk
     bundled = pathlib.Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude"

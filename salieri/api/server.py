@@ -23,9 +23,10 @@ from pydantic import Field
 
 from salieri.api import transform as tf
 from salieri.api.findings import INVARIANTS, Finding, errors
-from salieri.api.instruments import REGISTRY
+from salieri.api.instruments import REGISTRY, instrument_catalog_text, sampled_palette_available
 from salieri.api.scoredoc import FORMAT, check, check_text, to_text
 from salieri.api.workspace import Workspace, WorkspaceError
+from salieri.music.instrument_presets import SOUNDFONT_PRESETS
 from salieri.music.score import Score, performed
 
 API_VERSION = "0.1.0"
@@ -221,8 +222,8 @@ async def render_audio(score: SCORE_ARG = None, text: TEXT_ARG = None, ref: REF_
                                        "midi needs no samples and always works.")] = "mp3",
                        ctx: Context | None = None) -> CallToolResult:
     """Render the score as played (form expanded: repeats, endings, D.S./D.C.) and return a resource link to the
-    file, kept for 7 days. Audio uses sampled piano and guitar; dynamics, strum and let_ring are heard, other
-    expressive marks not yet (check_score lists which).
+    file, kept for 7 days. Audio uses the score's named instruments; check list_instruments for availability
+    and check_score for which expressive marks are heard.
     Refuses with INVALID_SCORE when the score breaks an invariant (INV_* codes, each with location, rule and hint;
     see salieri://guide/format)."""
     got = _valid(score, text, ref)
@@ -237,12 +238,16 @@ async def render_audio(score: SCORE_ARG = None, text: TEXT_ARG = None, ref: REF_
         from salieri.music.midi import to_midi_bytes
         data, ext = to_midi_bytes(heard), "mid"
     else:
-        from salieri import render as rd
-        if not any(rd.SAMPLES.glob("*/ogg/*.ogg")):
+        from salieri import render as rd, soundfont
+        if (any(heard.parts[n.part].instrument not in SOUNDFONT_PRESETS for n in heard.notes)
+                and not any(rd.SAMPLES.glob("*/ogg/*.ogg"))):
             return _refuse("RENDER_UNAVAILABLE", "this server has no instrument samples installed, so it can render "
                            "MIDI but not audio", hint="Call render_audio with format=midi, or install the sample "
                            "pack (scripts/fetch_samples.py).")
-        audio = await anyio.to_thread.run_sync(rd.render, heard)
+        try:
+            audio = await anyio.to_thread.run_sync(rd.render, heard)
+        except soundfont.SoundfontUnavailable as e:
+            return _refuse("RENDER_UNAVAILABLE", str(e), hint="Install the sample bank and FluidSynth, or export MIDI.")
         data, ext = await anyio.to_thread.run_sync(_encode, audio, format)
     uri, size = _store(data, ext)
     if ctx:
@@ -325,9 +330,11 @@ def convert_score(to: Annotated[Literal["json", "text", "musicxml", "midi"], Fie
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False))
 def list_instruments() -> CallToolResult:
-    """The instruments a part may use: id, whether fretted, tunings and fret count, sounding range, and which
-    expressive marks are heard in audio."""
-    return _ok({"instruments": [i.record() for i in REGISTRY.values()]})
+    """Instruments: score id, family, tunings and fret count or MIDI key range, and rendered expression.
+    For extended SoundFont instruments, audio_available says whether they can play on this install."""
+    installed = sampled_palette_available()
+    return _ok({"instruments": [dict(i.record(), audio_available=installed) if i.family else i.record()
+                                for i in REGISTRY.values()]})
 
 
 # ---- workspace --------------------------------------------------------------------------------------------------
@@ -521,11 +528,9 @@ def reharmonize_prompt(piece: str, direction: str = "") -> str:
 
 # ---- resources --------------------------------------------------------------------------------------------------
 
-def guide_text() -> str:
+def guide_text(*, audio_only: bool = False) -> str:
     inv = "| Code | Invariant |\n| --- | --- |\n" + "\n".join(f"| `{k}` | {v} |" for k, v in INVARIANTS.items())
-    inst = "\n".join(f"- `{i.id}`: {i.name}" + (f", fretted, default tuning {i.default_tuning}, {i.frets} frets"
-                                                  if i.fretted else f", sounds MIDI {i.range_midi[0]} to {i.range_midi[1]}")
-                     for i in REGISTRY.values())
+    inst = instrument_catalog_text(audio_only=audio_only)
     return (ROOT / "guide.md").read_text().replace("{invariants}", inv).replace("{instruments}", inst)
 
 
@@ -541,7 +546,10 @@ def instrument_resource(instrument_id: str) -> str:
     inst = REGISTRY.get(instrument_id)
     if inst is None:
         raise ValueError(f"no instrument {instrument_id!r}")
-    return json.dumps(inst.record())
+    rec = inst.record()
+    if inst.family:
+        rec["audio_available"] = sampled_palette_available()
+    return json.dumps(rec)
 
 
 @mcp.resource("salieri://renders/{name}", name="render", description="A rendered or exported file (kept 7 days).")

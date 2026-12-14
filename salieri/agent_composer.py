@@ -115,7 +115,7 @@ def describe(tool: str, args: dict) -> str:
 def system_prompt(profile: str, live: bool = False) -> str:
     from salieri.api.server import guide_text  # the same text the MCP resource serves
     base = PROMPT_FILE.read_text() + (LIVE_NOTE if live else "")
-    base += "\n\n" + guide_text()  # stable prefix: cached across turns, and saves a tool round trip
+    base += "\n\n" + guide_text(audio_only=True)  # cached across turns; only instruments this install can play
     return base + (("\nAbout the user (personal memory):\n" + profile) if profile else "")
 
 

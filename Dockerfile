@@ -1,8 +1,8 @@
 # Self-hosted Salieri (docs/self-hosted.md). Build: docker compose build
 FROM python:3.13-slim
 
-# ffmpeg: MP3 encoding (salieri/render.py). Everything else is pip wheels.
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl ca-certificates \
+# ffmpeg for MP3 encoding; FluidSynth for the expanded instrument bank.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libfluidsynth3 curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # uv (pinned by the project's lockfile workflow)
@@ -15,8 +15,7 @@ COPY salieri ./salieri
 COPY scripts ./scripts
 RUN uv sync --frozen --no-dev
 
-# Samples are fetched on first start into a volume (SHA256-verified, ~121 MB),
-# not baked into the image: they are CC0/CC-BY downloads, and the image stays small.
+# Samples are fetched on first start into a volume (SHA256-verified), not baked into the image.
 COPY docker/entrypoint.sh /usr/local/bin/salieri-entrypoint
 RUN chmod +x /usr/local/bin/salieri-entrypoint
 

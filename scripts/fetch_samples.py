@@ -1,8 +1,10 @@
-"""Fetch CC0 instrument samples and verify them: Meta Open Sound (piano, steel and nylon guitar) against its
+"""Fetch instrument samples and verify them: Meta Open Sound (piano, steel and nylon guitar) against its
 SHA256SUMS, and two Karoryfer libraries (Growlybass, the green guitar of Black And Green Guitars) against pinned
 archive hashes, and the mono electric piano of jRhodes3d (CC BY 4.0, credited in README) against
-scripts/jrhodes3d.sha256. The Karoryfer and jRhodes sets keep only the notes the renderer plays, as mono OGG."""
-import hashlib, json, pathlib, sys, urllib.request, concurrent.futures as cf
+scripts/jrhodes3d.sha256. The MIT MuseScore General bank and its license have pinned digests below."""
+import argparse, hashlib, pathlib, sys, tempfile, urllib.request, concurrent.futures as cf
+
+from salieri.soundfont import BANK_FILE
 
 META_COMMIT = "514c926efecdb3c7812bf00eedf8e5c8d61dd681"  # reviewed upstream revision; never a moving branch
 REPO = f"https://raw.githubusercontent.com/facebookincubator/Meta-open-sound/{META_COMMIT}/systems/instruments/"
@@ -16,6 +18,13 @@ META_SUMS_SHA256 = {
     "meta-steel-guitar": "427965efa0d4df08b2e753cfaacd629db914909a92d92ac99daf5869de80beb9",
 }
 MAX_SAMPLE_BYTES = 64 * 1024 * 1024
+SOUNDFONT_BASE = "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/"
+SOUNDFONT_FILES = {
+    # Install the notice before making the playable bank visible.
+    BANK_FILE.with_name("LICENSE.md"): (
+        "MuseScore_General_License.md", "5ad8d737e13c7f01f5b9674872a82a92b4ba253603e8ed14b9db12293550b4b9"),
+    BANK_FILE: (BANK_FILE.name, "5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3"),
+}
 
 
 def get(url: str) -> bytes:
@@ -164,13 +173,43 @@ def fetch_meta(inst: str) -> int:
     return ok.count(False)
 
 
+def fetch_soundfont() -> bool:
+    pending = {}
+    for name, (source, sha) in SOUNDFONT_FILES.items():
+        path = DEST / name
+        if path.is_file():
+            with path.open("rb") as existing:
+                if hashlib.file_digest(existing, "sha256").hexdigest() == sha:
+                    continue
+        data = get(SOUNDFONT_BASE + source)
+        if hashlib.sha256(data).hexdigest() != sha:
+            print(f"musescore-general: {source} hash mismatch, refusing download")
+            return False
+        pending[path] = data
+    if pending:
+        DEST.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=DEST) as stage:
+            for path, data in pending.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                temp = pathlib.Path(stage) / path.name
+                temp.write_bytes(data)
+                temp.replace(path)
+    print("musescore-general: bank and license verified")
+    return True
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--soundfont-only", action="store_true", help="install just the expanded instrument bank")
+    if parser.parse_args().soundfont_only:
+        return 0 if fetch_soundfont() else 1
     bad = 0
     for inst in INSTRUMENTS:
         bad += fetch_meta(inst)
     for name in KARORYFER:
         bad += 0 if fetch_karoryfer(name) else 1
     bad += 0 if fetch_jrhodes() else 1
+    bad += 0 if fetch_soundfont() else 1
     return 1 if bad else 0
 
 

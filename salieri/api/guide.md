@@ -64,7 +64,8 @@ tag 1:1 keys G4 1
   Every line is unique, so any line is a safe anchor for an exact-text edit.
 - Expressive words: dynamics `ppp pp p mp mf f ff fff`; flags `let_ring palm_mute hammer pull harmonic vibrato
   accent staccato`; settings `slide=up|down|in|out`, `bend=<tones, e.g. 1/2>`, `strum=down|up` (strum spreads
-  notes at the same onset). Dynamics, strum and let_ring are heard today; the rest are kept and shown, and a fact
+  notes at the same onset). Dynamics are heard on all instruments; strum and let_ring are heard on fretted parts.
+  Other marks are kept and shown, and a fact
   `F_NOT_RENDERED` says which are not heard yet.
 - A fretted-instrument note sounds for its written duration. `let_ring` lets it ring on: an open string until it is
   struck again, a fretted note until it is struck again or the next chord symbol (where the hand moves).

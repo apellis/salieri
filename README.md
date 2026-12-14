@@ -29,7 +29,7 @@ works either way, and the installer detects both).
    scripts/install.sh
    ```
 
-   The first run builds the app and downloads about 121 MB of instrument samples, so it
+   The first start fetches the instrument sample libraries (about 160 MiB installed), so it
    may take several minutes. By default there is **no password**: Salieri is reachable
    only from this computer. Password options are in the next section.
 
@@ -166,3 +166,4 @@ Instrument samples are downloaded during installation by
 - Piano, steel and nylon guitar: [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound) (CC0).
 - Bass and electric guitar: Karoryfer Samples, [Growlybass](https://github.com/sfzinstruments/karoryfer.growlybass) and [Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars) (CC0).
 - Electric piano: samples from [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) (Jeff Learman, CC BY 4.0).
+- Brass, woodwinds, strings, mallets, organs and other sounds: [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) ([MIT license and credits](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General_License.md)), adapted by S. Christian Collins from FluidR3Mono (Michael Cowgill) and FluidR3 (Frank Wen). The installer keeps the complete license with the sample bank.

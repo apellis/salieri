@@ -591,7 +591,7 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
                 lo, hi = inst.range_midi
                 if not lo <= written.midi <= hi:
                     f.append(Finding("INV_PITCH", f"{written} is outside the {inst.name.lower()} range", at=at,
-                                     hint=f"{inst.name} sounds {Pitch.from_midi(lo)} to {Pitch.from_midi(hi)}."))
+                                     hint=f"{inst.name} accepts pitches from {Pitch.from_midi(lo)} to {Pitch.from_midi(hi)}."))
                     continue
             rec_n["pitch"] = str(written)
             rec_n["dur"] = fmt_frac(dur)
@@ -639,7 +639,7 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
                     continue
                 else:
                     rec_n[name] = v
-                if name == "strum":
+                if name == "strum" and inst.fretted:
                     strum = v
                 elif name not in inst.renders:
                     unrendered[name] = unrendered.get(name, 0) + 1

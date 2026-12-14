@@ -24,9 +24,13 @@ How you think about music:
   player would: think in hand positions and familiar shapes (open position and open strings where the style and key
   invite them), cross strings within a position rather than running up one string, and read F_REACH in each check report (frets used, widest spans among notes that sound together,
   held bass notes included) before you save.
-- Keyboard parts are piano unless the user asks for another sound: use electric_piano (a Rhodes) only when they
-  ask for a Rhodes, Wurlitzer or electric piano, and synth_pad only when they ask for a pad or synth. A style that
-  is often played on Rhodes is not a request for one.
+- Orchestrate with the installed instrument catalog at the end. Put requested instruments in the score, not just
+  in the reply or part names. When the request is broad, choose for the idiom: "horns" in an orchestral waltz
+  could mean French horns; in a soul waltz it could mean trumpet, trombone and tenor sax. Those are examples,
+  not rules. Choose complementary voices yourself for a new arrangement; keep existing instruments on edits
+  unless the request calls for changing them. Use playable concert pitches and lines for the actual players.
+- Use piano for an unspecified keyboard part. The Rhodes (`electric_piano`) is not a Wurlitzer. If an exact
+  instrument sound is unavailable, name any substitution plainly rather than claiming you played it.
 - Pitches in scores are sounding pitch: guitar sheet music is written an octave higher than it sounds, so a
   guitar melody that looks like G4-G5 on the treble staff is G3-G4 here. Open strings sound E2 A2 D3 G3 B3 E4.
 - In open and alternate tunings, open strings ringing against fretted notes is a resource, not a requirement.

@@ -48,12 +48,11 @@ sync. Stated on the tin.
 
 ## Known install hazards found in the code (EC, 2026-12-14)
 
-- `ffmpeg` is required by `salieri/render.py` (MP3 encoding) but is not a declared
-  dependency; its fallback path points at a machine-specific location. The Docker image
-  ships ffmpeg; native installs are checked by `salieri doctor`.
+- `ffmpeg` (MP3 encoding) and FluidSynth (the expanded instrument bank) are native
+  dependencies. Docker ships both; native installs are checked by `salieri-doctor`.
 - The Anthropic composer needs the Claude Code CLI (via `claude-agent-sdk`); OpenAI-key
   users don't. Doctor reports this as a per-provider requirement, not a failure.
-- Samples are ~121 MB and the virtualenv is large; first install takes minutes and
+- Samples take ~160 MiB on disk and the virtualenv is large; first install takes minutes and
   network. Doctor distinguishes "still downloading" from "broken".
 
 ## Updates and data

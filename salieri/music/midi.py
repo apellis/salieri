@@ -5,11 +5,13 @@ import io
 
 import mido
 
+from .instrument_presets import SOUNDFONT_PRESETS
 from .score import Score
 
 TPB = 480
 PROGRAMS = {"piano": 0, "electric_piano": 4, "steel_guitar": 25, "nylon_guitar": 24, "electric_guitar": 27,
-            "baritone_guitar": 25, "guitar": 25, "bass": 32, "synth_pad": 89}
+            "baritone_guitar": 25, "guitar": 25, "bass": 32, "synth_pad": 89,
+            **{id_: preset.program for id_, preset in SOUNDFONT_PRESETS.items()}}
 VEL = {1: 50, 2: 75, 3: 105}
 
 

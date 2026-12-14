@@ -2,8 +2,8 @@
 
 Piano: Meta Piano samples (CC0), every key at four velocity layers. Bass and electric guitar: Karoryfer
 Growlybass (a Jazz bass, DI) and the green Gretsch from Black And Green Guitars (both CC0), four round robins.
-Electric piano (two-operator FM tine) and synth pad (detuned saws, slow swell) are synthesized. Every part has its
-own bus and place in the stereo field, and all share one room (a synthesized reverb).
+Rhodes uses jRhodes3d with an FM fallback, and the synth pad is synthesized. Winds, brass, strings, mallets and
+other presets use the MuseScore General SoundFont. Every part has its own bus and shares one room.
 Guitar: string-aware. Each note is played from samples recorded on the physical string it is fingered on.
 Open strings use that string's own open-string recording (pitch-shifted to the tuning) and ring on until the
 string is struck again or damped; fretted notes stop shortly after their written duration, as when the finger
@@ -21,6 +21,8 @@ import numpy as np
 import soundfile as sf
 import soxr
 
+from salieri import soundfont
+from salieri.music.instrument_presets import SOUNDFONT_PRESETS
 from salieri.music.pitch import Pitch
 from salieri.music.score import Note, Score
 
@@ -374,6 +376,7 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
     end_s = float(score.length_beats) * spb + tail_s
     total = int(end_s * SR) + SR
     buses = {pid: np.zeros((total, 2), dtype=np.float32) for pid in score.parts}
+    sampled_parts = {pid: [] for pid, part in score.parts.items() if part.instrument in SOUNDFONT_PRESETS}
     rng = np.random.default_rng(7)
     rr: dict[tuple[str, int], int] = {}
 
@@ -400,6 +403,9 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
         bus[i0:j1] += seg[: j1 - i0] if seg.ndim == 2 else seg[: j1 - i0, None]
 
     for n in score.notes:
+        if n.part in sampled_parts:
+            sampled_parts[n.part].append(n)
+            continue
         part = score.parts[n.part]
         inst = part.instrument
         bus = buses[n.part]
@@ -455,6 +461,11 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
             data = _shifted(path, round(shift, 4))
             length = min(len(data), int((written_end - start + 0.28) * SR))
             place(bus, data, i0, length, 0.28, written_end - start + 0.28 < len(data) / SR, 0.75)
+
+    if any(sampled_parts.values()):
+        soundfont.render_parts(SAMPLES / soundfont.BANK_FILE,
+                               ((SOUNDFONT_PRESETS[score.parts[pid].instrument].program, notes, buses[pid])
+                                for pid, notes in sampled_parts.items() if notes), SR, spb)
 
     dry = np.zeros((total, 2), dtype=np.float32)
     send = np.zeros(total, dtype=np.float32)

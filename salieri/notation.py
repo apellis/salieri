@@ -1,4 +1,4 @@
-"""Standard notation for the parts that are not fretted (piano, keys, pads): the score as MusicXML, engraved to
+"""Standard notation for the parts that are not fretted: the score as MusicXML, engraved to
 SVG by Verovio. Guitar and bass keep the drawn tab; a score with only fretted parts gets no notation.
 
 This is display, not judgment: rhythms are spelled with the usual conventions (no dotted value starting off the
@@ -15,6 +15,7 @@ from fractions import Fraction
 from functools import lru_cache
 from xml.sax.saxutils import escape
 
+from salieri.music.instrument_presets import SOUNDFONT_PRESETS
 from salieri.music.pitch import Pitch
 from salieri.music.score import Part, Score, runs
 
@@ -22,7 +23,9 @@ DIV = 24  # MusicXML divisions per quarter note: 32nds (3) and triplet 16ths (4)
 PLAIN = [(96, "whole", 0), (72, "half", 1), (48, "half", 0), (36, "quarter", 1), (24, "quarter", 0),
          (18, "eighth", 1), (12, "eighth", 0), (9, "16th", 1), (6, "16th", 0), (3, "32nd", 0)]
 TRIPLET = [(32, "half"), (16, "quarter"), (8, "eighth"), (4, "16th")]  # three in the time of two
-KEYED = {"piano", "electric_piano", "synth_pad"}
+KEYED = {"piano", "electric_piano", "synth_pad", "celesta"} | {
+    id_ for id_, preset in SOUNDFONT_PRESETS.items() if preset.family == "Keys and organs"
+}
 SHARP_ORDER, FLAT_ORDER = "FCGDAEB", "BEADGCF"
 FLAGGED = {"eighth", "16th", "32nd"}
 
@@ -273,7 +276,8 @@ def _name(p: Part, parts: list[Part]) -> str:
     part's id "p"), numbered when several unnamed parts play the same instrument."""
     if p.name:
         return p.name
-    label = p.instrument.replace("_", " ").capitalize()
+    preset = SOUNDFONT_PRESETS.get(p.instrument)
+    label = preset.name if preset else p.instrument.replace("_", " ").capitalize()
     same = [q for q in parts if not q.name and q.instrument == p.instrument]
     return f"{label} {same.index(p) + 1}" if len(same) > 1 else label
 

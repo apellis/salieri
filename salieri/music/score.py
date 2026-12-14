@@ -13,11 +13,13 @@ from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from typing import Any
 
+from .instrument_presets import MIDI_PITCH_RANGE, SOUNDFONT_PRESETS
 from .pitch import Pitch, chord_pitch_classes, chord_tone_names, resolve_tuning
 
 FRETTED = {"steel_guitar", "nylon_guitar", "electric_guitar", "bass", "baritone_guitar", "guitar"}
-INSTRUMENTS = FRETTED | {"piano", "electric_piano", "synth_pad"}
-RANGES = {"piano": (21, 108), "electric_piano": (28, 103), "synth_pad": (24, 108)}
+RANGES = {"piano": (21, 108), "electric_piano": (28, 103), "synth_pad": (24, 108),
+          **dict.fromkeys(SOUNDFONT_PRESETS, MIDI_PITCH_RANGE)}
+INSTRUMENTS = FRETTED | RANGES.keys()
 MAX_FRET = 22
 
 

@@ -79,7 +79,7 @@ echo
 echo "Install complete. Salieri is NOT running yet."
 [ -n "$PASSWORD" ] && echo "Access password: set (the one you supplied; only its hash is stored)."
 echo
-echo "To start Salieri (first start downloads ~121 MB of samples):"
+echo "To start Salieri (first start fetches instrument samples, ~160 MiB installed):"
 echo "  $COMPOSE up -d"
 echo "then open http://127.0.0.1:8790"
 echo

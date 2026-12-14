@@ -33,7 +33,7 @@ build and sample download.
 3. Start it: `docker compose up -d`. (Colima without the Compose plugin linked:
    `docker-compose up -d` — see the Colima note above. The installer detects either
    form and prints the one that works on your machine.) First start downloads
-   ~121 MB of instrument samples; this takes a few minutes. Stop it any time with
+   the instrument samples (~160 MiB installed); this takes a few minutes. Stop it any time with
    `docker compose down` (or `docker-compose down`).
 4. Verify a running install: `docker compose exec salieri uv run --no-sync salieri-doctor`
    Expect every line to start with `PASS` (one `WARN` about the Claude CLI is fine if
@@ -59,9 +59,10 @@ paired so far; they'll be asked to sign in again.
 
 ## Native install (no Docker)
 
-You need: Python 3.13+, `uv`, and `ffmpeg` on your PATH (e.g. `brew install ffmpeg` /
-`sudo apt install ffmpeg` — this one step may need admin rights; everything else
-doesn't).
+You need Python 3.13+, `uv`, `ffmpeg` on your PATH (for MP3), and the FluidSynth 2.x
+runtime (for the expanded instrument bank). Install the two audio dependencies with
+`brew install ffmpeg fluid-synth` on macOS or `sudo apt install ffmpeg libfluidsynth3`
+on Debian/Ubuntu. That step may need admin rights; the rest doesn't.
 
 The native path runs Salieri (and everything it installs) with your own account's
 permissions — no container boundary. Prefer Docker unless you have a reason not to.
@@ -69,7 +70,7 @@ permissions — no container boundary. Prefer Docker unless you have a reason no
 ```sh
 git clone https://github.com/apellis/salieri.git && cd salieri
 uv sync
-uv run python scripts/fetch_samples.py   # ~121 MB, SHA256-verified
+uv run python scripts/fetch_samples.py   # SHA256-verified samples, ~160 MiB installed
 uv run salieri-doctor                    # expect PASS lines
 uv run salieri-dev                       # serves http://127.0.0.1:8790
 ```
@@ -103,12 +104,16 @@ password gate is for a household network, not the open internet.
 
 Back up first: `docker compose exec salieri tar czf /tmp/salieri-backup.tgz -C /app var`
 (or just note that the `salieri-data` volume is the thing to snapshot). Then
-`git pull && docker compose up -d --build` (Docker) or `git pull && uv sync` (native)
-and restart. Database migrations are automatic.
+`git pull && docker compose up -d --build` (Docker) or `git pull && uv sync` (native).
+An existing Docker samples volume fetches the expanded instrument bank on its next
+start. Natively, install FluidSynth as above and run
+`uv run python scripts/fetch_samples.py --soundfont-only` before restarting.
+Database migrations are automatic.
 
 ## Troubleshooting
 
 - `salieri-doctor` FAIL on ffmpeg → install ffmpeg, or switch to the Docker install.
+- FAIL on expanded instruments → install FluidSynth and run `uv run python scripts/fetch_samples.py --soundfont-only`.
 - FAIL on samples → rerun `uv run python scripts/fetch_samples.py` (it resumes and
   verifies hashes).
 - Service won't start and mentions an access password → you bound a non-loopback

@@ -1340,46 +1340,6 @@ async def lab_effort_answers(req: Request):
     return {"ok": True}
 
 
-@app.get("/lab-tiers", response_class=HTMLResponse)
-def lab_tiers_page():
-    return (WEB / "lab_tiers.html").read_text()
-
-
-@app.get("/api/lab/tiers")
-def lab_tiers():
-    path = MEDIA / "lab" / "tiers" / "manifest.json"
-    if not path.exists():
-        raise HTTPException(404, "no tier listening test built yet")
-    return json.loads(path.read_text())
-
-
-def _tier_answers() -> list[dict]:
-    path = VAR / "lab_answers.jsonl"
-    if not path.exists():
-        return []
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    return [r for r in rows if r.get("test") == "tiers"]
-
-
-@app.post("/api/lab/tiers/answers")
-async def lab_tiers_answers(req: Request):
-    body = await _body(req)
-    with (VAR / "lab_answers.jsonl").open("a") as f:
-        f.write(json.dumps({"test": "tiers", "at": time.time(), "ratings": body.get("ratings", {}),
-                            "favourites": body.get("favourites", {}), "notes": body.get("notes", "")}) + "\n")
-    return {"ok": True}
-
-
-@app.get("/api/lab/tiers/results")
-def lab_tiers_results():
-    """The key, only once answers have been saved."""
-    from salieri.lab_tiers import results
-    answers = _tier_answers()
-    if not answers:
-        raise HTTPException(409, "save your ratings first")
-    return results(VAR, answers)
-
-
 @app.post("/api/lab/e2/answers")
 async def lab_e2_answers(req: Request):
     body = await _body(req)

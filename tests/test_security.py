@@ -131,7 +131,7 @@ def test_claude_runner_options_disable_builtin_tools(monkeypatch):
 def test_non_object_bodies_are_400_not_500(client, app_mod):
     sid = app_mod.store.new_session(app_mod.USER)["id"]
     for path, method in ((f"/api/sessions/{sid}/messages", "post"), ("/api/settings", "put"), ("/api/memory", "post"),
-                         ("/api/voice/usage", "post"), ("/api/lab/tiers/answers", "post")):
+                         ("/api/voice/usage", "post"), ("/api/lab/effort/answers", "post")):
         for body in (b"[1, 2]", b"not json", b'"text"'):
             r = client.request(method, path, content=body, headers={"content-type": "application/json"})
             assert r.status_code == 400, (path, body)

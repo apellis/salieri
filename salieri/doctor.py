@@ -1,0 +1,105 @@
+"""`salieri doctor`: install smoke check for the self-hosted edition.
+
+Prints one PASS/FAIL/WARN line per check and exits 1 if anything FAILs, so a human or
+an installing agent can act on the output without improvising. No network, no API keys,
+nothing written outside a temp file that is deleted afterwards.
+"""
+from __future__ import annotations
+
+import importlib
+import pathlib
+import shutil
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SAMPLE_SETS = ["meta-piano", "meta-steel-guitar", "meta-nylon-guitar",
+               "karoryfer-growlybass", "karoryfer-green-guitar", "jrhodes3d"]
+MODULES = ["numpy", "soundfile", "soxr", "verovio", "mido", "fastapi", "httpx",
+           "anthropic", "agents"]  # `agents` is the OpenAI Agents SDK
+
+_failures = 0
+
+
+def _line(status: str, name: str, detail: str = "") -> None:
+    global _failures
+    if status == "FAIL":
+        _failures += 1
+    print(f"{status} {name}" + (f" — {detail}" if detail else ""), flush=True)
+
+
+def main() -> int:
+    print("Salieri doctor (self-hosted install check)")
+
+    if sys.version_info >= (3, 13):
+        v = ".".join(str(x) for x in sys.version_info[:3])
+        _line("PASS", "python", v)
+    else:
+        _line("FAIL", "python", f"need >= 3.13, found {sys.version.split()[0]}; "
+                                "run via `uv run` so the pinned interpreter is used")
+
+    for mod in MODULES:
+        try:
+            importlib.import_module(mod)
+            _line("PASS", f"module {mod}")
+        except Exception as e:  # noqa: BLE001 - report, don't crash the checklist
+            _line("FAIL", f"module {mod}", f"{type(e).__name__}: {e}; try `uv sync`")
+
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg:
+        _line("PASS", "ffmpeg", ffmpeg)
+    else:
+        _line("FAIL", "ffmpeg", "not on PATH; MP3 encoding needs it. Install ffmpeg "
+                                "(or use the Docker install, which ships it)")
+
+    samples = ROOT / "assets" / "samples"
+    missing = []
+    for name in SAMPLE_SETS:
+        oggs = list((samples / name / "ogg").glob("*.ogg")) if (samples / name).is_dir() else []
+        if oggs:
+            _line("PASS", f"samples {name}", f"{len(oggs)} files")
+        else:
+            missing.append(name)
+            _line("FAIL", f"samples {name}", "not installed")
+    if missing:
+        print("     fix: uv run python scripts/fetch_samples.py", flush=True)
+
+    import claude_agent_sdk
+    bundled = pathlib.Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude"
+    if bundled.is_file() or shutil.which("claude"):
+        _line("PASS", "claude CLI", "needed only for the Anthropic composer")
+    else:
+        _line("WARN", "claude CLI", "not found; the Anthropic composer needs it "
+                                    "(OpenAI-key use does not). Install Claude Code or use an OpenAI key")
+
+    # One real encode through the same path the app uses (render.encode -> ffmpeg MP3).
+    try:
+        import numpy as np
+
+        from salieri.render import encode
+        with tempfile.TemporaryDirectory() as td:
+            out = encode(np.zeros((4800, 2), dtype=np.float32), pathlib.Path(td) / "doctor")
+            if out.is_file() and out.stat().st_size > 0:
+                _line("PASS", "render encode", "0.1 s of silence encoded to MP3")
+            else:
+                _line("FAIL", "render encode", "encode produced no file")
+    except Exception as e:  # noqa: BLE001
+        _line("FAIL", "render encode", f"{type(e).__name__}: {e}")
+
+    var = pathlib.Path(__import__("os").environ.get("SALIERI_VAR", ROOT / "var"))
+    try:
+        var.mkdir(parents=True, exist_ok=True)
+        probe = var / ".doctor-write-test"
+        probe.write_text("ok")
+        probe.unlink()
+        _line("PASS", "data dir writable", str(var))
+    except Exception as e:  # noqa: BLE001
+        _line("FAIL", "data dir writable", f"{var}: {type(e).__name__}: {e}")
+
+    print("doctor: " + ("all required checks passed" if not _failures else
+                        f"{_failures} required check(s) failed"))
+    return 1 if _failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

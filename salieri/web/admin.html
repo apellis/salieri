@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salieri admin</title>
+<style>
+body { margin:0; padding:16px; background:#14151a; color:#e7e6e1; font:14px/1.45 system-ui, sans-serif; }
+table { border-collapse:collapse; margin:8px 0 20px; }
+td,th { border-bottom:1px solid #2c2f39; padding:4px 10px; text-align:right; }
+th:first-child, td:first-child { text-align:left; }
+h2 { font-size:15px; margin:18px 0 4px; }
+a { color:#d9a85b; }
+</style></head>
+<body>
+<a href="./">Back</a>
+<div id="out"></div>
+<script>
+// Stored values (session ids, models, voice usage) come from requests and model output: escape every cell.
+const esc = s => (s ?? '').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = x => (typeof x === 'number' && isFinite(x)) ? x : 0;
+const money = x => '$' + num(x).toFixed(num(x) < 1 ? 4 : 2);
+const tbl = (rows, cols) => '<table><tr>' + cols.map(c => `<th>${esc(c[0])}</th>`).join('') + '</tr>' +
+  rows.map(r => '<tr>' + cols.map(c => `<td>${esc(c[1](r))}</td>`).join('') + '</tr>').join('') + '</table>';
+fetch('api/admin/usage').then(r => r.json()).then(d => {
+  document.getElementById('out').innerHTML =
+    '<h2>By user</h2>' + tbl(d.by_user, [['user', r => r.user_id], ['calls', r => r.calls], ['cost', r => money(r.cost)]]) +
+    '<h2>By day</h2>' + tbl(d.by_day, [['day', r => r.day], ['calls', r => r.calls], ['cost', r => money(r.cost)]]) +
+    '<h2>By model</h2>' + tbl(d.by_model, [['model', r => r.model], ['calls', r => r.calls], ['input', r => r.input],
+      ['output', r => r.output], ['cache read', r => r.cache_read], ['cost', r => money(r.cost)]]) +
+    '<h2>Recent turns</h2>' + tbl(d.recent, [['time', r => new Date(r.created*1000).toLocaleString()], ['session', r => r.session_id],
+      ['model', r => r.model], ['in', r => r.input], ['out', r => r.output], ['cost', r => money(r.cost_usd)]]) +
+    '<h2>Voice sessions</h2>' +
+    tbl(d.voice, [['time', r => new Date(r.created*1000).toLocaleString()], ['session', r => r.session_id],
+      ['active min', r => (num(r.active_seconds)/60).toFixed(1)], ['standby min', r => (num(r.paused_seconds)/60).toFixed(1)],
+      ['cost', r => money(num(r.active_seconds)/60*d.voice_usd_per_min.active + num(r.paused_seconds)/60*d.voice_usd_per_min.standby)]]);
+});
+</script></body></html>

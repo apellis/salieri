@@ -1,0 +1,104 @@
+{
+ "keyboard": {
+  "cost": 30,
+  "steps": [
+   {
+    "say": "I'm at the piano. Give me a ii-V-I in B flat with rootless voicings, slow enough that I can copy them."
+   },
+   {
+    "keep": "A"
+   },
+   {
+    "say": "Good. Now the same but put a flat nine on the five chord, and just the left hand."
+   },
+   {
+    "say": "Why does that flat nine sound so tense? Keep it short."
+   }
+  ]
+ },
+ "driving": {
+  "cost": 30,
+  "steps": [
+   {
+    "say": "I'm driving so I can't look at the screen. Play me a couple of ideas for a hopeful chorus in D, on piano."
+   },
+   {
+    "say": "The second one. Again, but with a bigger ending."
+   },
+   {
+    "say": "Remember that one, I'll look at it when I get home."
+   }
+  ]
+ },
+ "guitar": {
+  "cost": 30,
+  "steps": [
+   {
+    "say": "Eight bars of a fingerpicked figure in DADGAD, in a fingerpicked folk style, let the open strings ring."
+   },
+   {
+    "keep": "A"
+   },
+   {
+    "say": "Keep the first four bars, but in bars five to eight make the bass walk down."
+   },
+   {
+    "say": "Play it three times through and end on the open D chord."
+   }
+  ]
+ },
+ "edges": {
+  "cost": 30,
+  "steps": [
+   {
+    "say": "Play the opening riff of Stairway to Heaven."
+   },
+   {
+    "say": "Write me something for seven string guitar in drop A."
+   },
+   {
+    "say": "hmm"
+   }
+  ]
+ },
+ "midpoint": {
+  "cost": 50,
+  "steps": [
+   {
+    "say": "A slow jazz ballad intro on piano, four bars, then a guitar melody comes in over it for four bars."
+   }
+  ]
+ },
+ "review": {
+  "cost": 30,
+  "steps": [
+   {
+    "say": "Eight bars of a fingerpicked figure in DADGAD, gentle, let the open strings ring."
+   },
+   {
+    "keep": "A"
+   },
+   {
+    "say": "In bars five to eight make the bass walk down."
+   },
+   {
+    "say": "Now play it three times through and end on an open D chord."
+   },
+   {
+    "reject": true
+   },
+   {
+    "say": "Why does the walk-down make the ending feel stronger? Keep it short."
+   },
+   {
+    "auto_accept": true
+   },
+   {
+    "say": "Make it a little faster."
+   },
+   {
+    "auto_accept": false
+   }
+  ]
+ }
+}

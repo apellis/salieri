@@ -1,0 +1,1664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121318">
+<title>Salieri</title>
+<script>if (!location.pathname.endsWith('/') && !/\.[a-z]+$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search);</script>
+<style>
+:root { --bg:#121318; --panel:#1a1c23; --raised:#21242c; --line:#2a2d37; --line2:#353945; --fg:#e9e7e1; --mute:#9a9ba3; --faint:#6d6f78;
+  --acc:#d9a85b; --acc-dim:#d9a85b26; --err:#e07a6f; --user:#1e2836; --user-line:#2b3b52;
+  --r:10px; --ease:cubic-bezier(.2,.7,.2,1); }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent; }
+button { font:inherit; color:var(--fg); background:transparent; border:1px solid var(--line2); border-radius:8px; padding:5px 11px; cursor:pointer;
+  transition:background .15s, border-color .15s, color .15s, transform .1s; }
+button:hover { border-color:var(--acc); }
+button:active { transform:scale(.97); }
+button:disabled { opacity:.45; cursor:default; transform:none; }
+button.primary { background:var(--acc); color:#1a1408; border-color:var(--acc); font-weight:600; }
+button.ghost { border-color:transparent; color:var(--mute); }
+button.ghost:hover { color:var(--fg); background:var(--raised); border-color:transparent; }
+button.icon { display:inline-grid; place-items:center; padding:0; width:34px; height:34px; border-radius:50%; }
+button.icon svg { width:18px; height:18px; }
+:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+input,textarea,select { font:inherit; color:var(--fg); background:#0f1014; border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+select { appearance:none; -webkit-appearance:none; padding-right:30px; cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a0a4ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 10px center; background-size:12px 8px; }
+input[type=checkbox] { appearance:none; -webkit-appearance:none; width:20px; height:20px; padding:0; margin:0; flex:none;
+  border:1.5px solid var(--line2); border-radius:5px; background:#0f1014; cursor:pointer; display:inline-grid; place-content:center; }
+input[type=checkbox]:checked { background:var(--acc); border-color:var(--acc);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' viewBox='0 0 12 10'%3E%3Cpath d='M1.5 5.2l3 3 6-6.4' fill='none' stroke='%231a1408' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:center; background-size:12px 10px; }
+input[type=range] { background:none; border:0; padding:0; accent-color:var(--acc); }
+input[type=range]:focus:not(:focus-visible) { outline:none; }
+
+#app { display:grid; grid-template-columns: 264px minmax(0,1fr); height:100%; height:100dvh; }
+#side { border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; background:#101116; }
+#side header { padding:12px; display:flex; gap:6px; align-items:center; }
+#side header input { flex:1; min-width:0; background:var(--panel); border-color:transparent; padding:7px 10px; }
+#side header input:focus { border-color:var(--line2); }
+#sessions { overflow:auto; flex:1; padding:0 6px 8px; }
+.sgroup { color:var(--faint); font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; padding:12px 8px 4px; }
+.sess { padding:8px 10px; border-radius:8px; cursor:pointer; transition:background .12s; }
+.sess:hover { background:var(--panel); }
+.sess.on { background:var(--raised); }
+.sess .t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sess .m { color:var(--faint); font-size:12px; }
+#sessions { touch-action:manipulation; }
+.sess .r2 { display:flex; align-items:center; gap:2px; min-height:22px; }
+.sess .r2 .m { flex:1; min-width:0; }
+.sess .t[contenteditable="plaintext-only"], .sess .t[contenteditable="true"], .folder .fname[contenteditable="plaintext-only"], .folder .fname[contenteditable="true"] {
+  box-shadow:0 0 0 1px var(--acc); border-radius:4px; padding:0 4px; text-overflow:clip; cursor:text; outline:none; }
+#side .ib { position:relative; flex:none; width:26px; height:22px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--faint);
+  display:inline-grid; place-items:center; transition:opacity .12s, background .12s, color .12s; }
+#side .ib svg { width:15px; height:15px; }
+#side .ib:hover { color:var(--fg); background:var(--line); }
+#side .ib.del { color:#e0707099; }
+#side .ib.del:hover { color:var(--err); }
+#side .ib select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; padding:0; border:0; font-size:16px; }
+.sess .ics { display:flex; gap:2px; opacity:0; }
+.sess:hover .ics, .sess.on .ics, .sess:focus-within .ics { opacity:1; }
+@media (hover:none) { .sess .ics { opacity:1; } #side .ib { width:32px; height:28px; } #side .ib svg { width:16px; height:16px; } }
+.sess.gone { display:flex; align-items:center; justify-content:space-between; color:var(--faint); font-size:13px; cursor:default; }
+.sess.gone button { font-size:12.5px; padding:3px 10px; border-radius:7px; }
+.folder { position:relative; display:flex; align-items:center; gap:6px; padding:7px 4px 7px 6px; margin-top:4px; border-radius:8px; cursor:pointer;
+  color:var(--mute); font-size:13.5px; font-weight:600; user-select:none; }
+.folder:hover { background:var(--panel); color:var(--fg); }
+.folder .chev { width:14px; height:14px; flex:none; transition:transform .15s var(--ease); }
+.folder.shut .chev { transform:rotate(-90deg); }
+.folder .ico { width:16px; height:16px; flex:none; color:var(--faint); }
+.folder .fname { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.folder .n { color:var(--faint); font-weight:400; font-size:12px; }
+.folder .ib { opacity:0; }
+.folder:hover .ib, .folder .ib[aria-expanded=true], .folder .ib:focus-visible { opacity:1; }
+@media (hover:none) { .folder .ib { opacity:1; } }
+.fbody { padding-left:12px; margin-left:13px; border-left:1px solid var(--line); }
+.fbody .hint { padding:6px 10px; }
+#side header { position:relative; }
+.pmenu { position:absolute; z-index:20; right:8px; top:calc(100% - 4px); min-width:170px; padding:4px; border-radius:10px; background:var(--raised);
+  border:1px solid var(--line2); box-shadow:0 8px 24px #0008; animation:fade .12s var(--ease); font-weight:400; cursor:default; }
+.pmenu button { display:flex; align-items:center; gap:9px; width:100%; padding:7px 10px; border:0; border-radius:7px; background:none; color:var(--fg); font-size:13.5px; text-align:left; }
+.pmenu button:hover { background:var(--line); }
+.pmenu button svg { width:16px; height:16px; color:var(--mute); flex:none; }
+.pmenu button.danger, .pmenu button.danger svg { color:var(--err); }
+.pmenu hr { border:0; border-top:1px solid var(--line); margin:4px 2px; }
+[data-drop].dropon { background:#d9a85b14; border-radius:8px; box-shadow:inset 0 0 0 1px #d9a85b66; }
+.sess.drag { opacity:.45; }
+.sess .tag { color:var(--faint); font-size:11px; border:1px solid var(--line2); border-radius:5px; padding:0 5px; margin-left:6px; }
+.archdrop { display:none; }
+.archdrop.show { display:block; margin-top:6px; padding:10px; border:1px dashed var(--line2); border-radius:8px; color:var(--faint); text-align:center; }
+.archdrop.show svg { width:18px; height:18px; }
+#sessions.dragging .loose { min-height:44px; }
+.sess .tag { color:var(--faint); font-size:11px; border:1px solid var(--line2); border-radius:5px; padding:0 5px; margin-left:6px; }
+#sidetabs { display:flex; gap:2px; padding:10px 12px 0; border-bottom:1px solid var(--line); }
+#sidetabs button { position:relative; display:grid; place-items:center; width:42px; height:36px; padding:0; border:0; border-radius:8px 8px 0 0;
+  color:var(--faint); background:transparent; }
+#sidetabs button svg { width:19px; height:19px; }
+@media (hover:hover) { #sidetabs button:hover { color:var(--fg); background:var(--panel); } #sidetabs button[aria-selected=true]:hover { color:var(--acc); } }
+#sidetabs button[aria-selected=true] { color:var(--acc); }
+#sidetabs button[aria-selected=true]::after { content:""; position:absolute; left:8px; right:8px; bottom:-1px; height:2px; border-radius:2px; background:var(--acc); }
+#sidetabs button:active { transform:none; }
+#sessview { flex:1; display:flex; flex-direction:column; min-height:0; }
+#sessview[hidden] { display:none; }
+.panel { flex:1; overflow:auto; padding:4px 14px 16px; animation:fade .18s var(--ease); }
+.panel h3 { margin:6px 0 8px; font-size:15px; }
+.panel .row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:14px 0; }
+.panel .row label { color:var(--fg); font-size:14px; }
+.panel .stack { display:flex; flex-direction:column; gap:6px; margin:14px 0; }
+.slider { display:flex; align-items:center; gap:8px; }
+.slider span { color:var(--mute); font-size:12px; }
+.slider input { flex:1; min-width:0; }
+.memitem { display:flex; gap:6px; margin:6px 0; align-items:flex-start; }
+.memitem textarea { flex:1; min-height:38px; resize:vertical; font-size:14px; }
+.hint { color:var(--faint); font-size:12.5px; }
+.hint.bad { color:var(--err); }
+.panel .inline { display:flex; gap:6px; align-items:center; }
+.panel .inline > input, .panel .inline > select { flex:1; min-width:0; }
+.panel .stack > select, .panel .stack > input { width:100%; }
+#modelrefresh.busy svg { animation:spin .8s linear infinite; }
+.panel [hidden] { display:none !important; }
+
+#main { display:flex; flex-direction:column; min-height:0; min-width:0; }
+#piecebar { padding:10px 18px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; min-height:52px; }
+#piecebar .titles { min-width:0; display:flex; flex-direction:column; }
+#piecename { font-weight:600; cursor:text; outline:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:4px; }
+#piecename[contenteditable="plaintext-only"], #piecename[contenteditable="true"] { box-shadow:0 0 0 1px var(--acc); padding:0 4px; text-overflow:clip; }
+#curbtn { margin-left:auto; font-size:13px; white-space:nowrap; }
+#curbtn:not([hidden]) + #working { margin-left:0; }
+.cand.current { border-color:#d9a85bcc; }
+.cand.flash { animation:flash 1.2s ease-out; }
+@keyframes flash { 0%,40% { box-shadow:0 0 0 3px #d9a85b80; } 100% { box-shadow:none; } }
+#working { margin-left:auto; display:flex; align-items:center; gap:7px; color:var(--mute); font-size:12.5px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#working[hidden] { display:none; }
+.spin { display:inline-block; width:13px; height:13px; flex:none; border-radius:50%; border:2px solid var(--line2); border-top-color:var(--acc);
+  animation:spin .8s linear infinite; vertical-align:-2px; }
+.sess .t .spin { margin-right:7px; width:11px; height:11px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+#intent { color:var(--mute); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#log { flex:1; overflow:auto; padding:18px 18px 8px; scroll-behavior:smooth; }
+.msg { max-width:900px; margin:0 0 20px; animation:rise .28s var(--ease); }
+.msg.assistant { max-width:none; }
+.msg.assistant > .b, .msg.assistant > .mem { max-width:820px; }
+.who { font-size:12px; font-weight:600; letter-spacing:.02em; margin-bottom:4px; display:flex; gap:8px; align-items:baseline; }
+.who time { font-weight:400; color:var(--faint); }
+.who { align-items:center; }
+img.av { width:22px; height:22px; border-radius:50%; object-fit:cover; flex:none; background:var(--raised); }
+.avs { display:flex; gap:14px; align-items:center; }
+.avpick { display:flex; flex-direction:column; align-items:center; gap:2px; position:relative; }
+.avpick .avbtn { padding:0; border:0; background:none; border-radius:50%; cursor:pointer; }
+.avpick .avbtn img.av { width:40px; height:40px; box-shadow:0 0 0 1px var(--line2); transition:box-shadow .15s; }
+.avpick .avbtn:hover img.av, .avpick .avbtn:focus-visible img.av { box-shadow:0 0 0 2px var(--acc); }
+.avpick small { color:var(--faint); font-size:11.5px; }
+.avpick .avreset { position:absolute; top:-6px; right:-10px; width:20px; height:20px; }
+.avpick .avreset svg { width:12px; height:12px; }
+.msg.user { margin-left:auto; max-width:min(680px, 85%); display:flex; flex-direction:column; align-items:flex-end; }
+.msg.user .who { color:#8fb3e0; }
+.msg.user .b { background:var(--user); border:1px solid var(--user-line); padding:8px 13px; border-radius:14px 14px 4px 14px; white-space:pre-wrap; }
+.msg.assistant .who { color:var(--acc); }
+.msg.assistant .b { padding:2px 0; }
+.msg.system .who { color:var(--err); }
+.msg.system .b { color:var(--err); }
+.mem { color:var(--mute); font-size:13px; margin-top:4px; }
+.mem button { padding:1px 8px; font-size:12px; }
+
+.cands { display:grid; gap:12px; margin-top:12px; }
+.cand { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel); min-width:0;
+  transition:border-color .2s, box-shadow .2s; animation:rise .32s var(--ease); }
+.cand.kept { border-color:#d9a85b80; }
+.cand.is-playing { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-dim); }
+.cand .hd { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 12px; align-items:center; }
+.cand .play { width:42px; height:42px; border-radius:50%; padding:0; display:grid; place-items:center; background:var(--acc); border-color:var(--acc); color:#1a1408; }
+.cand .play svg { width:18px; height:18px; }
+.cand .play .i-pause { display:none; }
+.cand.is-playing .play .i-play { display:none; }
+.cand.is-playing .play .i-pause { display:block; }
+.cand .name { min-width:0; display:flex; align-items:baseline; gap:8px; }
+.cand .lab { font-weight:700; color:var(--acc); }
+.cand .ti { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cand .acts { display:flex; gap:4px; align-items:center; }
+.cand .acts button { padding:5px 10px; font-size:13.5px; }
+.cand .acts button[aria-pressed="true"] { color:var(--acc); border-color:var(--acc); background:var(--acc-dim); }
+.cand .acts .compchk { display:flex; gap:5px; align-items:center; font-size:13.5px; color:var(--mute); cursor:pointer; padding:5px 4px; }
+.cand .acts .compchk input { width:17px; height:17px; }
+.cand .badge { font-size:12px; font-weight:600; color:var(--acc); background:var(--acc-dim); border-radius:999px; padding:2px 9px; white-space:nowrap; }
+body.nospeed .cand .speed { display:none; }
+.cand .acts .speed { min-width:3.6em; padding:5px 6px; border-color:transparent; background:none; font-weight:600; font-variant-numeric:tabular-nums; color:var(--mute); }
+.cand .acts .speed[aria-pressed="true"] { color:var(--acc); background:none; border-color:transparent; }
+.cand .badge.ex { color:var(--mute); background:#ffffff0d; }
+/* The decision under an answer, like a clarification card: accept one version, or reject the answer. */
+.decide { margin-top:10px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--panel);
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.decide .q { font-weight:600; margin-right:auto; }
+.decide button { padding:6px 12px; font-size:14px; display:inline-flex; align-items:center; gap:6px; }
+.decide button.yes { background:var(--acc); border-color:var(--acc); color:#1a1408; font-weight:600; }
+.decide button.no { color:var(--mute); }
+.decide.done { background:none; padding:6px 12px; }
+.decide.done .q { font-weight:500; color:var(--mute); }
+.decide.done.accepted .q b { color:var(--acc); }
+.decide.done button { padding:3px 10px; font-size:13px; }
+.decide.stale { background:none; }
+.decide.stale .q { font-weight:500; color:var(--mute); }
+.decide.stale button.yes { background:none; color:var(--text, inherit); border-color:var(--line); font-weight:500; }
+.cand .bar { grid-column:2 / -1; display:flex; align-items:center; gap:10px; }
+.scrub { flex:1; height:22px; display:flex; align-items:center; cursor:pointer; touch-action:none; }
+.scrub i { display:block; height:4px; width:100%; border-radius:2px; background:var(--line2); overflow:hidden; }
+.scrub b { display:block; height:100%; width:0; background:var(--acc); border-radius:2px; }
+.cand .tm { color:var(--faint); font-size:12px; font-variant-numeric:tabular-nums; min-width:76px; text-align:right; }
+.cand audio { display:none; }
+.cand .idea { color:var(--mute); margin:8px 0 4px; }
+.cand pre { font:12.5px/1.35 ui-monospace, Menlo, Consolas, monospace; overflow:auto; background:#0f1014; padding:8px; border-radius:8px; margin:6px 0 0; }
+.tabview { background:#101116; border-radius:8px; padding:8px; margin:6px 0 0; overflow-x:auto; }
+.tabview svg { display:block; }
+.notation { background:#fbfaf6; border-radius:8px; padding:6px; margin:8px 0 0; }
+.notation img { display:block; width:100%; height:auto; transition:opacity .25s; }
+.notation img:not(.loaded) { min-height:140px; opacity:0; }
+.notation:has(img:not(.loaded)) { background:linear-gradient(90deg, #f3f1ea 0%, #fbfaf6 50%, #f3f1ea 100%); background-size:200% 100%; animation:shimmer 1.4s linear infinite; }
+.tabhead { color:var(--mute); font-size:13px; font-weight:600; margin:6px 0 2px; }
+.cand .facts { font-size:12px; color:var(--mute); white-space:pre-wrap; }
+.cand .errs { font-size:12px; color:var(--err); white-space:pre-wrap; }
+.cand .more a { color:var(--mute); font-size:12.5px; }
+.chart { margin:8px 0 0; font-size:13.5px; }
+.chart .form { display:flex; flex-wrap:wrap; gap:5px; align-items:center; color:var(--mute); font-size:12.5px; }
+.chart .form .k { margin-right:3px; }
+.chart .form .sec { border:1px solid var(--line2); border-radius:5px; padding:0 6px; color:var(--fg); font-weight:600; font-size:12px; }
+.chart .form .n { color:var(--faint); margin-left:4px; }
+.chart .sechead { color:var(--mute); font-size:12.5px; font-weight:600; margin:10px 0 4px; }
+.chart .bars { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); border-left:2px solid var(--line2); background:#0f1014; border-radius:0 6px 6px 0; margin-top:6px; }
+.chart .bars span { padding:6px 10px; border-right:1px solid var(--line2); border-bottom:1px solid var(--line); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.chart .bars span:nth-last-child(-n+4) { border-bottom:0; }
+.chart .bars span.same { color:var(--faint); font-weight:400; }
+.cand .showmusic { display:none; padding:3px 0; font-size:13px; color:var(--acc); }
+.cand .showmusic:hover { background:none; text-decoration:underline; }
+.msg.older .cand:not(.open) .views { display:none; }
+.msg.older .cand:not(.open) .showmusic { display:inline-block; }
+.playing { color:var(--faint); font-size:12.5px; margin:0 0 4px; }
+
+/* the turn in progress: a placeholder card for the version being written */
+.skel { display:flex; align-items:center; gap:12px; color:var(--mute); border-style:dashed; background:transparent; }
+.skel .dot { width:42px; height:42px; border-radius:50%; flex:none; background:linear-gradient(90deg, var(--raised) 0%, #2c303a 50%, var(--raised) 100%);
+  background-size:200% 100%; animation:shimmer 1.4s linear infinite; }
+.skel .lines { flex:1; display:flex; flex-direction:column; gap:7px; }
+.skel .lines i { display:block; height:8px; border-radius:4px; background:linear-gradient(90deg, var(--raised) 0%, #2c303a 50%, var(--raised) 100%);
+  background-size:200% 100%; animation:shimmer 1.4s linear infinite; }
+.skel .lines i:nth-child(2) { width:60%; }
+.skel .lbl { font-size:13px; }
+.skel .lbl em { font-style:normal; color:var(--faint); font-variant-numeric:tabular-nums; }
+
+/* what is playing, wherever the page is scrolled */
+#nowbar { display:flex; align-items:center; gap:10px; margin:8px 18px 0; padding:6px 8px 6px 12px; border:1px solid var(--line2); border-radius:999px;
+  background:var(--raised); font-size:13px; transition:opacity .2s, transform .2s var(--ease); }
+#nowbar[hidden] { display:flex; opacity:0; transform:translateY(8px); pointer-events:none; height:0; padding:0; margin:0 18px; border-width:0; overflow:hidden; }
+#nowbar .eq { display:flex; gap:2px; align-items:flex-end; height:12px; }
+#nowbar .eq i { width:3px; background:var(--acc); border-radius:1px; animation:eq .9s ease-in-out infinite; }
+#nowbar .eq i:nth-child(2) { animation-delay:-.3s; } #nowbar .eq i:nth-child(3) { animation-delay:-.6s; }
+#nowbar .what { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#nowbar .what b { color:var(--acc); }
+#nowbar .tm { color:var(--faint); font-variant-numeric:tabular-nums; }
+#nowbar button { padding:3px 10px; font-size:12.5px; border-radius:999px; }
+
+#status { color:var(--mute); padding:0 18px; font-size:13px; }
+#status:empty { display:none; }
+#caption { color:var(--mute); padding:4px 18px 0; font-size:13px; }
+#caption:empty { display:none; }
+#composer { display:flex; gap:6px; align-items:flex-end; margin:10px 18px 16px; padding:6px 6px 6px 14px; border:1px solid var(--line2); border-radius:22px;
+  background:var(--panel); transition:border-color .15s; }
+#composer:focus-within { border-color:#d9a85b99; }
+#composer textarea { flex:1; resize:none; border:0; background:transparent; padding:7px 0; min-height:36px; max-height:200px; outline:none; line-height:1.4; }
+#composer button.icon { width:36px; height:36px; flex:none; }
+#send { background:var(--acc); border-color:var(--acc); color:#1a1408; }
+#send.stop { background:var(--raised); border-color:var(--line2); color:var(--fg); }
+#talk { border-color:var(--line2); color:var(--mute); }
+#talk.on { background:#3a2424; border-color:var(--err); color:var(--err); animation:pulse 1.6s ease-out infinite; }
+
+.empty { max-width:560px; margin:12vh auto 0; text-align:center; color:var(--mute); animation:fade .3s var(--ease); }
+.empty h2 { color:var(--fg); font-weight:600; font-size:20px; margin:0 0 6px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:18px; }
+.chips button { border-radius:999px; font-size:13.5px; color:var(--fg); background:var(--panel); border-color:var(--line); padding:7px 14px; }
+
+@keyframes rise { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@keyframes fade { from { opacity:0; } to { opacity:1; } }
+@keyframes shimmer { from { background-position:200% 0; } to { background-position:-200% 0; } }
+@keyframes eq { 0%,100% { height:3px; } 50% { height:12px; } }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 #e07a6f66; } 100% { box-shadow:0 0 0 10px #e07a6f00; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } #log { scroll-behavior:auto; } }
+
+@media (max-width: 760px) {
+  #app { grid-template-columns: minmax(0,1fr); }
+  #side { display:none; }
+  #side.open { display:flex; position:fixed; inset:0 14% 0 0; z-index:5; box-shadow:8px 0 30px #0009; animation:slidein .22s var(--ease); }
+  #scrim { position:fixed; inset:0; background:#0007; z-index:4; animation:fade .2s; }
+  #piecebar { padding:8px 12px; }
+  #log { padding:14px 12px 8px; }
+  .cand { padding:10px 11px; }
+  .decide .q { flex-basis:100%; }
+  .decide.done .q { flex-basis:auto; }
+  .cand .hd { grid-template-columns:auto minmax(0,1fr); }
+  .cand .acts { grid-column:1 / -1; order:3; }
+  .cand .bar { grid-column:2; }
+  .cand .tm { min-width:0; }
+  #nowbar, #nowbar[hidden] { margin-left:12px; margin-right:12px; }
+  #composer { margin:8px 10px max(12px, env(safe-area-inset-bottom)); }
+  #composer textarea { font-size:16px; } /* no zoom-on-focus in iOS Safari */
+}
+@keyframes slidein { from { transform:translateX(-100%); } to { transform:none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <nav id="sidetabs" role="tablist" aria-label="Sidebar">
+      <button type="button" role="tab" id="tab-sessions" aria-controls="sessview" aria-selected="true" aria-label="Sessions" title="Sessions"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 12V6A1.5 1.5 0 0 1 4 4.5z"/><path d="M6 8h8M6 10.5h5"/></svg></button>
+      <button type="button" role="tab" id="tab-memory" aria-controls="memory" aria-selected="false" tabindex="-1" aria-label="Personal memory" title="Personal memory"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.6C9.3 3.3 7.3 3.1 6.4 4.5 4.8 4.5 3.8 6 4.3 7.4 2.9 8.2 2.9 10.4 4.2 11.2 3.7 12.8 4.9 14.4 6.6 14.2 7.1 15.9 9.2 16.3 10 15V4.6z"/><path d="M10 4.6c.7-1.3 2.7-1.5 3.6-.1 1.6 0 2.6 1.5 2.1 2.9 1.4.8 1.4 3 .1 3.8.5 1.6-.7 3.2-2.4 3-.5 1.7-2.6 2.1-3.4.8"/><path d="M6.8 7.9c1 0 1.7.6 1.7 1.6M13.2 7.9c-1 0-1.7.6-1.7 1.6M6.6 11.4c.8 0 1.5.4 1.8 1.1M13.4 11.4c-.8 0-1.5.4-1.8 1.1"/></svg></button>
+      <button type="button" role="tab" id="tab-settings" aria-controls="settings" aria-selected="false" tabindex="-1" aria-label="Settings" title="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5.5h3.5M10.5 5.5H17M3 10h8M15 10h2M3 14.5h1.5M8.5 14.5H17"/><circle cx="8.5" cy="5.5" r="2"/><circle cx="13" cy="10" r="2"/><circle cx="6.5" cy="14.5" r="2"/></svg></button>
+    </nav>
+    <div id="sessview" role="tabpanel" aria-labelledby="tab-sessions">
+    <header><input id="search" placeholder="Search sessions" aria-label="Search sessions">
+      <button id="newbtn" class="icon ghost" title="New session" aria-label="New session"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg></button>
+      <button id="listmenu" class="icon ghost" title="More" aria-label="Sessions list menu" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15" cy="10" r="1.6"/></svg></button></header>
+    <div id="sessions"></div>
+    </div>
+    <section class="panel" id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <h3>Settings</h3>
+      <div class="stack"><label for="prov">Provider</label><select id="prov"></select></div>
+      <div class="stack"><label for="apikey">API key</label>
+        <div class="inline"><input id="apikey" type="password" autocomplete="off" spellcheck="false"><button id="keyclear" class="ghost" hidden>Remove</button></div>
+        <div class="hint" id="keyhint"></div></div>
+      <div class="stack" id="urlrow" hidden><label for="baseurl">Base URL</label>
+        <input id="baseurl" placeholder="http://host:11434/v1" spellcheck="false" autocomplete="off">
+        <div class="hint">Use only a service you trust, with a key issued by that service. Changing the address clears the saved OpenAI-compatible key.</div></div>
+      <div class="stack"><label for="model">Model</label>
+        <div class="inline"><select id="model"></select><button id="modelrefresh" class="icon ghost" title="Refresh the model list" aria-label="Refresh the model list"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5v3.2h-3.2"/></svg></button></div>
+        <div class="hint" id="modelhint"></div></div>
+      <div class="stack" id="reasonrow"><label for="reason">Reasoning</label>
+        <div class="slider" id="reasonslider"><span>Less</span><input type="range" id="reason" min="0" max="3" step="1"><span>More</span></div>
+        <div class="hint" id="reasonhint"></div></div>
+      <div class="row"><span>Avatars</span><div class="avs">
+        <span class="avpick"><button type="button" class="avbtn" data-role="user" title="Change your picture" aria-label="Change your picture"><img class="av" data-av="user" alt=""></button><small>You</small>
+          <button type="button" class="icon ghost avreset" data-role="user" title="Back to the default picture" aria-label="Back to the default picture" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a6 6 0 1 0 1.8-4.3"/><path d="M4 3.5v3.2h3.2"/></svg></button></span>
+        <span class="avpick"><button type="button" class="avbtn" data-role="assistant" title="Change Salieri's picture" aria-label="Change Salieri's picture"><img class="av" data-av="assistant" alt=""></button><small>Salieri</small>
+          <button type="button" class="icon ghost avreset" data-role="assistant" title="Back to the default picture" aria-label="Back to the default picture" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a6 6 0 1 0 1.8-4.3"/><path d="M4 3.5v3.2h3.2"/></svg></button></span>
+        <input type="file" id="avfile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div></div>
+      <div class="hint" id="avhint" hidden></div>
+      <div class="row"><label for="aa">Accept single changes automatically</label><input type="checkbox" id="aa"></div>
+      <div class="hint">When one version answers a request, it becomes the current version right away. Choices between versions still ask you.</div>
+      <div class="row"><label for="ps">Practice speed buttons</label><input type="checkbox" id="ps"></div>
+      <div class="row"><label for="pm">Personal memory</label><input type="checkbox" id="pm"></div>
+      <div class="row"><label for="pro">Proactivity</label>
+        <select id="pro"><option>low</option><option>medium</option><option>high</option></select></div>
+      <div class="row"><label for="nsm">New session after idle (min)</label><input type="number" id="nsm" min="1" style="width:5em"></div>
+    </section>
+    <section class="panel" id="memory" role="tabpanel" aria-labelledby="tab-memory" hidden>
+      <h3>Personal memory</h3>
+      <div class="hint">What Salieri knows about you. Edits save when you click away.</div>
+      <div id="memlist"></div>
+      <div class="memitem"><textarea id="newmem" placeholder="Add something Salieri should know about you"></textarea><button id="addmem">Add</button></div>
+    </section>
+  </aside>
+  <main id="main">
+    <div id="piecebar">
+      <button id="menubtn" class="icon ghost" style="display:none" aria-label="Sessions"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+      <div class="titles"><span id="piecename" title="Double-click to rename"></span><span id="intent"></span></div>
+      <button type="button" id="curbtn" class="ghost" hidden title="Jump to the version you kept: later requests build on it">Current version</button>
+      <span id="working" hidden><i class="spin"></i><span class="lbl">Working</span></span>
+    </div>
+    <div id="log"></div>
+    <div id="nowbar" hidden><span class="eq"><i></i><i></i><i></i></span><span class="what"></span><span class="tm"></span>
+      <button type="button" id="nowstop" title="Stop (Space)">Stop</button></div>
+    <div id="status"></div>
+    <div id="caption"></div>
+    <form id="composer">
+      <textarea id="input" rows="1" placeholder="Ask for something to hear"></textarea>
+      <button type="button" id="talk" class="icon" title="Talk to Salieri (Space stops playback)" aria-label="Talk"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18"/></svg></button>
+      <button type="button" class="icon" id="send" title="Send (Enter)" aria-label="Send"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
+    </form>
+  </main>
+</div>
+
+<script src="commands.js"></script>
+<script src="grid.js"></script>
+<script src="tab.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const api = async (path, opts={}) => {
+  const r = await fetch(path, {headers:{'content-type':'application/json'}, ...opts,
+    body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body});
+  if (!r.ok) { const e = new Error(path + ' ' + r.status); try { e.detail = (await r.json()).detail; } catch {} throw e; }
+  return r.json();
+};
+const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let sid = null, busy = false;
+
+// "Today", "Yesterday", a weekday this week, else a date; and a short time or "5 min ago" inside a group.
+const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+function dayLabel(t) {
+  const d = new Date(t * 1000), days = Math.round((dayStart(new Date()) - dayStart(d)) / 864e5);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return d.toLocaleDateString([], {weekday: 'long'});
+  return d.toLocaleDateString([], {month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'});
+}
+function ago(t) {
+  const s = Date.now() / 1000 - t;
+  if (s < 60) return 'Just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  return new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+}
+const sessionName = s => s.piece_name && !s.piece_name.startsWith('Untitled') ? s.piece_name : (s.title || 'New session');
+// The Sessions tab: flat folders first (collapsible), then sessions in no folder grouped by day, then a collapsed
+// Archived section. Each session row carries three small icons (move to folder, archive, delete with undo); names
+// are renamed by double-click (double-tap on a phone). The list's ⋯ menu and each folder's ⋯ menu manage folders.
+// Desktop can also drag a session onto a folder, the main list or Archived.
+const SV = {list: [], archived: [], folders: [], q: '', menu: null, editing: false, showArchived: false, gone: new Map(),
+  shut: new Set(JSON.parse(localStorage.getItem('salieri.shutFolders') || '[]'))};
+const svg = (d, extra = '') => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const IC = {
+  dots: '<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg>',
+  chev: svg('<path d="M6 8l4 4 4-4"/>', 'class="chev"'),
+  folder: svg('<path d="M2.5 6V15a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8a1.5 1.5 0 0 0-1.5-1.5H10L8.3 4.5H4A1.5 1.5 0 0 0 2.5 6z"/>', 'class="ico"'),
+  newfolder: svg('<path d="M2.5 6V15a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8a1.5 1.5 0 0 0-1.5-1.5H10L8.3 4.5H4A1.5 1.5 0 0 0 2.5 6z"/><path d="M10 9.3v4.4M7.8 11.5h4.4"/>'),
+  move: svg('<path d="M2.5 6V15a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V8a1.5 1.5 0 0 0-1.5-1.5H10L8.3 4.5H4A1.5 1.5 0 0 0 2.5 6z"/><path d="M7 11.5h5.5M10.5 9.3l2.2 2.2-2.2 2.2"/>'),
+  archive: svg('<rect x="2.5" y="3.5" width="15" height="4" rx="1"/><path d="M4 7.5v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8M8.5 10.5h3"/>'),
+  unarchive: svg('<rect x="2.5" y="3.5" width="15" height="4" rx="1"/><path d="M4 7.5v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8M10 15v-4.5M8 12.5l2-2 2 2"/>'),
+  trash: svg('<path d="M3.5 5.5h13M8 5.5V4h4v1.5M5 5.5l.8 10.5h8.4l.8-10.5M8.5 8.5v5M11.5 8.5v5"/>'),
+  pencil: svg('<path d="M12.5 4.5l3 3L7 16H4v-3z"/>'),
+  fold: svg('<path d="M6 7l4-4 4 4M6 13l4 4 4-4"/>'),
+};
+const when = t => dayLabel(t) === 'Today' ? ago(t) : dayLabel(t);
+async function loadSessions() {
+  if (SV.editing) return;  // never redraw under a name being typed; the edit reloads when it ends
+  const q = $('#search').value.trim();
+  const [list, archived, folders] = await Promise.all([
+    api('api/sessions' + (q ? '?q=' + encodeURIComponent(q) : '')),
+    q ? [] : api('api/sessions?archived=1'), api('api/folders')]);
+  Object.assign(SV, {list, archived, folders, q});
+  if (!SV.editing) renderSessions();
+}
+function sessRow(s, {time = ago, tag = ''} = {}) {
+  const name = esc(sessionName(s));
+  if (SV.gone.has(s.id)) return `<div class="sess gone" data-id="${s.id}"><span>Deleted</span><button class="ghost" data-act="undo">Undo</button></div>`;
+  const fid = s.folder_id || '';
+  return `<div class="sess ${s.id === sid ? 'on' : ''}" data-id="${s.id}" draggable="${matchMedia('(hover:hover)').matches}">
+    <div class="t" title="Double-click to rename">${s.running || turns.has(s.id) ? '<i class="spin" title="Working"></i>' : ''}${name}</div>
+    <div class="r2"><div class="m">${time(s.updated)}${tag}</div><div class="ics">
+      <span class="ib" title="Move to folder">${IC.move}<select data-act="move" aria-label="Move ${name} to folder">
+        <option value="" ${fid ? '' : 'selected'}>No folder</option>
+        ${SV.folders.map(f => `<option value="${f.id}" ${f.id === fid ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+        <option value="+">New folder…</option></select></span>
+      <button class="ib" data-act="${s.archived ? 'unarchive' : 'archive'}" title="${s.archived ? 'Unarchive' : 'Archive'}" aria-label="${s.archived ? 'Unarchive' : 'Archive'} ${name}">${s.archived ? IC.unarchive : IC.archive}</button>
+      <button class="ib del" data-act="delete" title="Delete" aria-label="Delete ${name}">${IC.trash}</button></div></div></div>`;
+}
+function byDay(rows) {
+  let group = null;
+  return rows.map(s => {
+    const g = dayLabel(s.updated), head = g !== group ? `<div class="sgroup">${g}</div>` : '';
+    group = g; return head + sessRow(s, {tag: SV.q && s.archived ? '<span class="tag">Archived</span>' : ''});
+  }).join('');
+}
+const menuItem = (act, icon, label, cls = '') => `<button role="menuitem" class="${cls}" data-act="${act}">${icon}${label}</button>`;
+function renderSessions() {
+  const box = $('#sessions');
+  if (SV.q) { box.innerHTML = byDay(SV.list) || '<div class="hint" style="padding:12px 8px">No matches.</div>'; return; }
+  const fids = new Set(SV.folders.map(f => f.id));
+  const folders = SV.folders.map(f => {
+    const rows = SV.list.filter(s => s.folder_id === f.id), shut = SV.shut.has(f.id), open = SV.menu === f.id;
+    return `<div class="fblock" data-drop="${f.id}" data-fid="${f.id}">
+      <div class="folder ${shut ? 'shut' : ''}" aria-expanded="${!shut}">${IC.chev}${IC.folder}<span class="fname" title="Double-click to rename">${esc(f.name)}</span><span class="n">${rows.length || ''}</span>
+      <button class="ib" data-act="fmenu" aria-haspopup="menu" aria-expanded="${open}" aria-label="Folder ${esc(f.name)} menu" title="Folder menu">${IC.dots}</button>
+      ${open ? `<div class="pmenu" role="menu">${menuItem('frename', IC.pencil, 'Rename')}${menuItem('fdelete', IC.trash, 'Delete folder', 'danger')}</div>` : ''}</div>
+      ${shut ? '' : `<div class="fbody">${rows.map(s => sessRow(s, {time: when})).join('') || `<div class="hint">Empty</div>`}</div>`}</div>`;
+  }).join('');
+  const loose = SV.list.filter(s => !s.folder_id || !fids.has(s.folder_id));
+  const arch = SV.archived.length ? `<div data-drop="archive"><div class="folder ${SV.showArchived ? '' : 'shut'}" data-act="archived" aria-expanded="${SV.showArchived}">${IC.chev}<span class="fname">Archived</span><span class="n">${SV.archived.length}</span></div>
+    ${SV.showArchived ? `<div class="fbody">${SV.archived.map(s => sessRow(s, {time: when})).join('')}</div>` : ''}</div>`
+    : `<div data-drop="archive" class="archdrop" title="Drop to archive">${IC.archive}</div>`;
+  box.innerHTML = folders + `<div data-drop="" class="loose">${byDay(loose) || (folders ? '' : '<div class="hint" style="padding:12px 8px">No sessions yet.</div>')}</div>` + arch;
+}
+function renderListMenu() {
+  const hdr = $('#sessview header'), old = hdr.querySelector('.pmenu');
+  if (old) old.remove();
+  $('#listmenu').setAttribute('aria-expanded', SV.menu === 'list');
+  if (SV.menu !== 'list') return;
+  const anyOpen = SV.folders.some(f => !SV.shut.has(f.id));
+  hdr.insertAdjacentHTML('beforeend', `<div class="pmenu" role="menu">${menuItem('newfolder', IC.newfolder, 'New folder')}
+    ${SV.folders.length ? menuItem(anyOpen ? 'collapse' : 'expand', IC.fold, anyOpen ? 'Collapse folders' : 'Expand folders') : ''}
+    ${SV.archived.length ? menuItem('archived', IC.archive, SV.showArchived ? 'Hide archived' : 'Show archived') : ''}</div>`);
+}
+function closeMenus() { if (!SV.menu) return; SV.menu = null; renderListMenu(); renderSessions(); }
+const findSession = id => SV.list.find(s => s.id === id) || SV.archived.find(s => s.id === id);
+const saveShut = () => localStorage.setItem('salieri.shutFolders', JSON.stringify([...SV.shut]));
+async function patchSession(id, body) { await api('api/sessions/' + id, {method: 'PATCH', body}); }
+// Edit a name where it stands: Enter or clicking away saves, Escape cancels. Resolves with the new name, null when
+// nothing changed, or undefined on Escape.
+function editInPlace(el) {
+  return new Promise(resolve => {
+    const before = el.textContent, row = el.closest('[draggable]');
+    if (row) row.draggable = false;
+    el.contentEditable = 'plaintext-only'; el.focus();
+    const r = document.createRange(); r.selectNodeContents(el);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    let done = false;
+    const finish = save => {
+      if (done) return; done = true;
+      el.contentEditable = 'false'; el.onkeydown = el.onblur = null;
+      const name = el.textContent.replace(/\s+/g, ' ').trim();
+      if (!save || !name || name === before) { el.textContent = before; resolve(save === null ? undefined : null); return; }
+      el.textContent = name; resolve(name);
+    };
+    el.onkeydown = e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); el.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(null); el.blur(); }
+    };
+    el.onblur = () => finish(true);
+  });
+}
+async function renameSessionAt(row) {
+  if (SV.editing) return;
+  const id = row.dataset.id, t = row.querySelector('.t');
+  t.querySelector('.spin')?.remove();
+  SV.editing = true;
+  const name = await editInPlace(t);
+  try { if (name) { await patchSession(id, {name}); if (id === sid) $('#piecename').textContent = name; } }
+  finally { SV.editing = false; loadSessions(); }
+}
+async function renameFolderAt(block, fresh = false) {
+  if (SV.editing) return;
+  const fid = block.dataset.fid, el = block.querySelector('.fname');
+  SV.editing = true; SV.menu = null; block.querySelector('.pmenu')?.remove();
+  const name = await editInPlace(el);
+  try {
+    if (name) await api('api/folders/' + fid, {method: 'PATCH', body: {name}});
+    else if (fresh && name === undefined) await api('api/folders/' + fid, {method: 'DELETE'});  // Escape on a new folder: never mind
+  } finally { SV.editing = false; loadSessions(); }
+}
+async function newFolder(moveId) {
+  $('#search').value = ''; SV.menu = null; renderListMenu();
+  const f = await api('api/folders', {method: 'POST', body: {name: 'New folder'}});
+  if (moveId) await patchSession(moveId, {folder_id: f.id});
+  SV.shut.delete(f.id); saveShut();
+  await loadSessions();
+  const block = document.querySelector(`.fblock[data-fid="${f.id}"]`);
+  if (block) { block.scrollIntoView({block: 'nearest'}); renameFolderAt(block, !moveId); }
+}
+// Delete takes effect after a few seconds, so the row can offer Undo instead of asking first.
+const DELETE_GRACE_MS = 6000;
+function deleteSession(id) {
+  SV.gone.set(id, setTimeout(() => commitDelete(id), DELETE_GRACE_MS));
+  renderSessions();
+}
+async function commitDelete(id) {
+  if (!SV.gone.has(id)) return;
+  clearTimeout(SV.gone.get(id)); SV.gone.delete(id);
+  try { await fetch('api/sessions/' + id, {method: 'DELETE', keepalive: true, headers: {'content-type': 'application/json'}}); }
+  finally {
+    if (id === sid) { const s = await api('api/sessions/current'); await loadSession(s.id); } else loadSessions();
+  }
+}
+addEventListener('pagehide', () => { for (const id of [...SV.gone.keys()]) commitDelete(id); });
+async function sessionAction(act, row, el) {
+  const id = row?.dataset.id, block = el.closest('.fblock'), fid = block?.dataset.fid;
+  switch (act) {
+    case 'delete': return deleteSession(id);
+    case 'undo': clearTimeout(SV.gone.get(id)); SV.gone.delete(id); return renderSessions();
+    case 'archive': case 'unarchive': await patchSession(id, {archived: act === 'archive'}); return loadSessions();
+    case 'fmenu': SV.menu = SV.menu === fid ? null : fid; renderListMenu(); return renderSessions();
+    case 'frename': return renameFolderAt(block);
+    case 'fdelete': SV.menu = null; await api('api/folders/' + fid, {method: 'DELETE'}); return loadSessions();  // its sessions return to the list
+    case 'archived': SV.showArchived = !SV.showArchived; return renderSessions();
+  }
+}
+// The chord chart as a lead sheet: the form as section chips, then four bars to a row. Same text as the plain chart.
+function chartHTML(text) {
+  const out = [];
+  let rows = [];
+  const flush = () => { if (rows.length) out.push(`<div class="bars">${rows.join('')}</div>`); rows = []; };
+  for (const ln of text.split('\n')) {
+    if (ln === 'Chords') continue;
+    const form = ln.match(/^Form: (.*) \((.*)\)$/);
+    if (form) { flush(); out.push(`<div class="form"><span class="k">Form</span>${form[1].split(' ').map(x => `<span class="sec">${esc(x)}</span>`).join('')}<span class="n">${esc(form[2])}</span></div>`); continue; }
+    if (ln.startsWith('|')) {
+      for (const cell of ln.split('|').slice(1, -1)) {
+        const t = cell.trim();
+        rows.push(`<span class="${t === '%' || t === '-' ? 'same' : ''}">${esc(t)}</span>`);
+      }
+      continue;
+    }
+    flush(); if (ln.trim()) out.push(`<div class="sechead">${esc(ln)}</div>`);
+  }
+  flush();
+  return `<div class="chart">${out.join('')}</div>`;
+}
+
+function candHTML(c) {
+  if (!c) return '';
+  const rep = c.report || {};
+  // The piece's current version never folds its music away, however far up the session it is.
+  const cur = lastSession && lastSession.current === c.id;
+  const ex = rep.kind === 'example';
+  return `<div class="cand ${c.kept?'kept':''}${cur?' current open':''}${ex?' example':''}" id="cand-${c.id}">
+    <div class="hd">
+      ${c.audio ? `<button class="play" data-play="${c.id}" aria-label="Play ${c.label}" title="Play or pause (key ${c.label})">${ICON_PLAY}${ICON_PAUSE}</button>` : '<span></span>'}
+      <div class="name"><span class="lab">${c.label}</span><span class="ti">${esc(c.title)}</span></div>
+      <div class="acts">
+        ${cur ? '<span class="badge" title="The current version of your piece: later requests build on it">Current</span>'
+          : ex ? '<span class="badge ex" title="Illustrates the answer; not a version of your piece">Example</span>' : ''}
+        ${c.audio ? `<button data-loop="${c.id}" aria-pressed="false" title="Play this one over and over">Loop</button>` : ''}
+        ${c.audio ? `<button class="speed" data-speed="${c.id}" aria-pressed="false" title="Playback speed (click to change). Same pitch; the tempo mark stays the written tempo.">1x</button>` : ''}
+        ${rep.comp_audio ? `<label class="compchk" title="Play it with a simple piano comping the chords underneath"><input type="checkbox" data-comp="${c.id}" data-comp-src="media/${rep.comp_audio}" data-plain-src="media/${c.audio}"> Piano comp</label>` : ''}
+        <button class="ghost" data-more="${c.id}" title="The exact pitches, frets and checks the code worked out for this version, and a MIDI file">Details</button></div>
+      ${c.audio ? `<div class="bar"><div class="scrub" data-scrub="${c.id}"><i><b></b></i></div><span class="tm">${fmtTime(0)}</span>
+        <audio preload="metadata" src="media/${c.audio}"></audio></div>` : ''}
+    </div>
+    <div class="idea">${esc(c.idea)}</div>
+    ${rep.playing ? `<div class="playing">Playing it: ${esc(rep.playing)}</div>` : ''}
+    <button class="ghost showmusic" data-showmusic>Show the music</button>
+    <div class="views">
+    ${rep.chart ? chartHTML(rep.chart) : ''}
+    ${rep.notation ? `<div class="notation"><img data-notation="${c.id}" loading="lazy" alt="Standard notation"></div>` : ''}
+    ${rep.tab ? `<div class="tabview" data-tab="${c.id}"></div>` : ''}
+    ${rep.tab || rep.notation ? '' : rep.layout ? `<pre class="grid" data-grid="${c.id}"></pre>` : (rep.views||[]).map(v => `<pre>${esc(v)}</pre>`).join('')}
+    </div>
+    <div class="more" hidden>
+      ${c.midi ? `<div style="margin:8px 0 4px"><a href="media/${c.midi}" download title="A MIDI file of this version, for a DAW or notation app">Download MIDI</a></div>` : ''}
+      ${(rep.tab || rep.notation) && rep.layout ? `<pre class="grid" data-grid="${c.id}"></pre>` : ''}
+      ${rep.errors && rep.errors.length ? `<div class="errs">${esc(rep.errors.join('\n'))}</div>` : ''}
+      <div class="facts">${esc((rep.facts||[]).join('\n'))}</div></div>
+  </div>`;
+}
+
+// The decision under an answer: accept one of its versions (it becomes the current version) or reject them all.
+// Undo takes either back. Older answers without a decision can still be chosen.
+const THUMB_UP = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 9v8H3V9h3zm0 0l3.5-6c1.2 0 2 .9 1.8 2.1L10.8 8H16a1.5 1.5 0 0 1 1.5 1.8l-1.2 5.8A1.8 1.8 0 0 1 14.5 17H6"/></svg>';
+const THUMB_DOWN = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" style="transform:rotate(180deg)"><path d="M6 9v8H3V9h3zm0 0l3.5-6c1.2 0 2 .9 1.8 2.1L10.8 8H16a1.5 1.5 0 0 1 1.5 1.8l-1.2 5.8A1.8 1.8 0 0 1 14.5 17H6"/></svg>';
+function decisionHTML(m, d) {
+  const offered = (m.data.candidates || []).map(id => d.proposals[id]).filter(c => c && (c.report || {}).kind !== 'example');
+  if (!offered.length) return '';
+  const dec = m.data.decision, mid = esc(m.id);
+  if (dec && dec.status === 'accepted') {
+    const c = d.proposals[dec.cid] || {};
+    const now = d.current === dec.cid;
+    return `<div class="decide done accepted" data-decide="${mid}"><span class="q"><b>✓ ${esc(c.label || '')}</b> accepted${dec.auto ? ' automatically' : ''}${now ? ' · current version' : ' · a later change replaced it'}</span>
+      <button class="ghost" data-undo="${mid}" title="Take it back: the version before it is current again">Undo</button></div>`;
+  }
+  if (dec && dec.status === 'rejected')
+    return `<div class="decide done rejected" data-decide="${mid}"><span class="q">✗ Rejected${offered.length > 1 ? ' all' : ''}</span>
+      <button class="ghost" data-undo="${mid}">Undo</button></div>`;
+  const latest = (d.messages.filter(x => (x.data.candidates || []).length).slice(-1)[0] || {}).id === m.id;
+  const hasCur = !!(d.piece && d.piece.head);
+  const q = !latest ? 'No choice made' : offered.length > 1 ? 'Which one?' : hasCur ? 'Accept this change?' : 'Start your piece with this?';
+  const yes = offered.length > 1
+    ? offered.map(c => `<button class="yes" data-accept="${c.id}" data-mid="${mid}" title="Use ${c.label}: it becomes the current version (key Y on the one playing)">${THUMB_UP} ${c.label}</button>`).join('')
+    : `<button class="yes" data-accept="${offered[0].id}" data-mid="${mid}" title="It becomes the current version; later requests build on it (key Y)">${THUMB_UP} Accept</button>`;
+  return `<div class="decide${latest ? '' : ' stale'}" data-decide="${mid}"><span class="q">${q}</span>${yes}
+    <button class="no" data-reject="${mid}" title="Turn ${offered.length > 1 ? 'them all' : 'it'} down; Salieri remembers not to go there again (key N)">${THUMB_DOWN} ${offered.length > 1 ? 'None' : 'Reject'}</button></div>`;
+}
+
+// After a decision: redraw every decision bar and the Current badges in place, so nothing that is playing stops.
+async function refreshDecisions() {
+  const d = await api('api/sessions/' + sid); lastSession = d; showHeader(d); loadSessions();
+  for (const m of d.messages) {
+    const el = document.querySelector(`#log .msg[data-mid="${m.id}"]`); if (!el) continue;
+    const bar = el.querySelector('.decide'), html = decisionHTML(m, d);
+    if (bar) bar.outerHTML = html || ''; else if (html) el.insertAdjacentHTML('beforeend', html);
+  }
+  document.querySelectorAll('#log .cand').forEach(card => {
+    const id = card.id.slice(5), c = d.proposals[id]; if (!c) return;
+    const cur = d.current === id;
+    card.classList.toggle('current', cur); card.classList.toggle('kept', !!c.kept);
+    if (cur) card.classList.add('open');
+    const acts = card.querySelector('.acts'), badge = acts.querySelector('.badge:not(.ex)');
+    if (cur && !badge) acts.insertAdjacentHTML('afterbegin', '<span class="badge" title="The current version of your piece: later requests build on it">Current</span>');
+    if (!cur && badge) badge.remove();
+  });
+}
+async function decide(mid, body) {
+  await api(`api/messages/${mid}/decision`, {method:'POST', body});
+  await refreshDecisions();
+}
+
+const ICON_PLAY = '<svg class="i-play" viewBox="0 0 20 20" fill="currentColor"><path d="M6.5 4.2v11.6a.7.7 0 0 0 1.06.6l9.2-5.8a.7.7 0 0 0 0-1.2l-9.2-5.8a.7.7 0 0 0-1.06.6z"/></svg>';
+const ICON_PAUSE = '<svg class="i-pause" viewBox="0 0 20 20" fill="currentColor"><rect x="5" y="4" width="3.6" height="12" rx="1"/><rect x="11.4" y="4" width="3.6" height="12" rx="1"/></svg>';
+const fmtTime = s => !isFinite(s) ? '0:00' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+const WHO = {user:'You', assistant:'Salieri', system:'Error'};
+const AV_ROLES = {user:1, assistant:1};
+// Speaker pictures: the drawn defaults or the ones chosen in Settings. AVV changes after a new pick, so every
+// <img> on the page fetches it again.
+let AVV = Date.now();
+const avImg = role => `<img class="av" data-av="${role}" src="api/avatar/${role}?v=${AVV}" alt="">`;
+const who = (role, t) => `<div class="who">${role in AV_ROLES ? avImg(role) : ''}${WHO[role] || role}${t ? `<time>${new Date(t*1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}</time>` : ''}</div>`;
+
+let lastSession = null;
+function showHeader(d) {
+  const p = d.piece, named = p && !p.name.startsWith('Untitled');
+  $('#piecename').textContent = named ? p.name : (d.session.title || (p ? p.name : 'New session'));
+  $('#piecename').dataset.pid = p ? p.id : '';
+  $('#intent').textContent = p && p.memory.intent ? p.memory.intent : '';
+  document.title = (named ? p.name + ' · ' : '') + 'Salieri';
+  $('#curbtn').hidden = !(d.current && d.proposals[d.current]);
+}
+$('#curbtn').onclick = () => {
+  const card = lastSession && document.getElementById('cand-' + lastSession.current);
+  if (!card) return;
+  card.classList.add('open');
+  layoutGrids();
+  card.scrollIntoView({behavior:'smooth', block:'start'});
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+};
+const EMPTY = `<div class="empty"><h2>What are we writing?</h2>
+  <div>Describe a piece, a feel, or a part you're stuck on. You'll hear a few versions within seconds.</div>
+  <div class="chips">${['A warm piano lullaby in D, 8 bars', 'Fingerstyle guitar intro in DADGAD', 'A funky bass line over Em7 to A7']
+    .map(t => `<button type="button" data-suggest="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+async function loadSession(id) {
+  sid = id;
+  syncBusy();
+  const d = await api('api/sessions/' + id);
+  if (sid !== id) return;  // another session was picked while this one loaded
+  lastSession = d;
+  showHeader(d);
+  // A turn still running here (perhaps started before a switch or a reload): keep watching it and show it running.
+  if (d.job && !turns.has(id)) watch(id, d.job.id, d.job.created * 1000);
+  const run = turns.get(id);
+  syncBusy();
+  if (!d.messages.length && !run) { $('#log').innerHTML = EMPTY; loadSessions(); return; }
+  const pendMid = run ? (run.mid || (d.job && d.job.result && d.job.result.message_id)) : null;
+  // Earlier answers fold their music away so a long session stays easy to scroll; one click shows it again.
+  const latestAnswer = (d.messages.filter(m => (m.data.candidates || []).length).slice(-1)[0] || {}).id;
+  let lastUser = '';
+  $('#log').innerHTML = d.messages.map(m => {
+    if (m.role === 'user') lastUser = m.text;
+    const retry = m.role === 'system' && /went wrong/i.test(m.text) && lastUser
+      ? `<div style="margin-top:6px"><button data-retry="${esc(lastUser)}">Try again</button></div>` : '';
+    const cands = (m.data.candidates || []).map(cid => candHTML(d.proposals[cid])).join('');
+    const mem = (m.data.remembered || []).map(r => `<div class="mem">Remembered: ${esc(r.text)} <button data-forget="${r.id}">Undo</button></div>`).join('');
+    if (m.id === pendMid)  // the answer being written: it keeps filling in as versions arrive
+      return `<div class="msg assistant" id="pendmsg">${who('assistant', m.created)}<div class="b" id="pendtext"${m.text ? '' : ' hidden'}>${esc(m.text)}</div>
+        <div class="cands" id="pendcands">${cands}</div>${SKELETON}</div>`;
+    const older = cands && (m.id !== latestAnswer || run) ? ' older' : '';
+    return `<div class="msg ${m.role}${older}" data-mid="${m.id}">${who(m.role, m.created)}<div class="b">${esc(m.text)}</div>${retry}${mem}${cands ? `<div class="cands">${cands}</div>` : ''}${decisionHTML(m, d)}</div>`;
+  }).join('') + (run && !pendMid ? PENDING : '');
+  if (run) paintTurn();
+  layoutGrids();
+  toBottom();
+  showNow();
+  loadSessions();
+}
+
+// Score grids: the server sends one block per bar; we pack bars into systems as wide as the card allows, so a
+// wide window shows more bars per line and a narrow one wraps sooner. Bar lines stay aligned across parts.
+let charWidth = 0;
+function layoutGrids() {
+  if (!lastSession) return;
+  // Notation is engraved on the server at one of three page widths; pick the one that keeps notes readable here.
+  for (const img of document.querySelectorAll('img[data-notation]')) {
+    if (img.offsetParent === null) continue;  // folded away: engrave it when it is shown
+    const w = img.parentElement.clientWidth, pw = w < 700 ? 1000 : w < 1200 ? 1600 : 2400;
+    const src = `api/proposals/${img.dataset.notation}/notation.svg?w=${pw}`;
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  }
+  for (const div of document.querySelectorAll('.tabview')) {
+    if (div.offsetParent === null) continue;
+    const c = lastSession.proposals[div.dataset.tab];
+    if (c && c.report.tab) div.innerHTML = renderTab(c.report.tab, Math.max(240, div.clientWidth - 16));
+  }
+  const pres = [...document.querySelectorAll('pre.grid')].filter(p => p.offsetParent !== null);
+  if (!pres.length) return;
+  if (!charWidth) {
+    const probe = document.createElement('span'); probe.textContent = '0'.repeat(100);
+    pres[0].appendChild(probe); charWidth = probe.getBoundingClientRect().width / 100; probe.remove();
+  }
+  for (const pre of pres) {
+    const c = lastSession.proposals[pre.dataset.grid];
+    if (!c || !c.report.layout) continue;
+    const width = Math.floor((pre.clientWidth - 16) / (charWidth || 7.5)) - 1;
+    pre.textContent = renderGrid(c.report.layout, width);
+  }
+}
+// Opening a session lands on its latest answer. Notation arrives after the page is drawn and pushes it down, so
+// keep the view at the bottom as images load, until the user scrolls on their own.
+let stick = false;
+function toBottom() {
+  const log = $('#log'); stick = true;
+  log.style.scrollBehavior = 'auto'; log.scrollTop = log.scrollHeight; log.style.scrollBehavior = '';
+}
+$('#log').addEventListener('load', e => {
+  if (e.target.tagName === 'IMG') e.target.classList.add('loaded');
+  if (stick && e.target.tagName === 'IMG') { const log = $('#log'); log.style.scrollBehavior = 'auto'; log.scrollTop = log.scrollHeight; log.style.scrollBehavior = ''; }
+}, true);
+$('#log').addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.add('loaded'); }, true);
+for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) $('#log').addEventListener(type, () => { stick = false; }, {passive: true});
+let gridTimer = null;
+addEventListener('resize', () => { clearTimeout(gridTimer); gridTimer = setTimeout(layoutGrids, 150); });
+
+const LABELS_ABC = 'ABCDEFGH';
+const STATUS = {queued:'Starting…', thinking:'Thinking…', checking:'Checking the notes…', revising:'Revising…', rendering:'Rendering audio…'};
+
+// Turns in flight, by session. The page keeps watching each one while another session is shown, so switching
+// away and back shows it still running (placeholder, Stop button, spinners) and then its answer.
+const turns = new Map();  // sid -> {job, t0, mid, ready, said, label, onReady, done}
+const SKELETON = `<div class="cands"><div class="cand skel" id="pending"><span class="dot"></span>
+  <div class="lines"><span class="lbl">Starting…</span><i></i><i></i></div></div></div>`;
+const PENDING = `<div class="msg assistant" id="pendmsg">${who('assistant')}<div class="b" id="pendtext" hidden></div>
+  <div class="cands" id="pendcands"></div>${SKELETON}</div>`;
+// While the shown session has a turn running, the send button is Stop and the header shows a spinner.
+const ICON_SEND = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M5 9l5-5 5 5"/></svg>';
+const ICON_STOP = '<svg viewBox="0 0 20 20" fill="currentColor"><rect x="5" y="5" width="10" height="10" rx="2"/></svg>';
+function setBusy(b) {
+  busy = b;
+  const btn = $('#send');
+  if (btn.classList.contains('stop') !== b || !btn.innerHTML.trim()) {
+    btn.classList.toggle('stop', b); btn.innerHTML = b ? ICON_STOP : ICON_SEND;
+  }
+  btn.title = b ? 'Stop this request' : 'Send (Enter)'; btn.setAttribute('aria-label', b ? 'Stop' : 'Send');
+  $('#working').hidden = !b;
+  if (b) paintTurn();
+}
+const syncBusy = () => setBusy(turns.has(sid));
+// The running turn's step and seconds, in the header and on the placeholder card. Ticks every second.
+function paintTurn() {
+  const t = turns.get(sid); if (!t) return;
+  const secs = `${Math.max(0, Math.round((Date.now() - t.t0) / 1000))}s`;
+  $('#working .lbl').textContent = `Working · ${secs}`;
+  if ($('#pending')) {
+    const next = LABELS_ABC[$('#pendcands') ? $('#pendcands').children.length : 0];
+    $('#pending .lbl').innerHTML = `${next && t.ready ? `Writing ${next} · ` : ''}${esc(t.label || 'Starting…')} <em>${secs}</em>`;
+  }
+}
+setInterval(paintTurn, 1000);
+async function stopTurn() {
+  if (!turns.has(sid)) return;
+  await cancelTurn(); syncBusy(); loadSessions();
+  const here = sid; setTimeout(() => sid === here && loadSession(here), 1200);  // pick up what was ready before it stopped
+}
+// Abandon the shown session's turn: the page stops waiting now; the server stops at the composer's next step.
+async function cancelTurn() {
+  const t = turns.get(sid); if (!t) return;
+  turns.delete(sid);
+  const sk = $('#pending'); if (sk) sk.parentElement.remove();
+  for (const id of ['pendmsg', 'pendtext', 'pendcands']) { const el = document.getElementById(id); if (el) el.removeAttribute('id'); }
+  await api(`api/jobs/${t.job}/cancel`, {method:'POST'}).catch(()=>{});
+}
+
+// Fill in the in-progress answer of a turn from the server: its text and any candidates not yet on the page.
+// Never re-renders what is already there, so a candidate that is playing keeps playing.
+async function fillPending(mid) {
+  const d = await api('api/sessions/' + sid);
+  lastSession = d;
+  const m = d.messages.find(x => x.id === mid);
+  if (!m || !$('#pendcands')) return [];
+  const added = [];
+  for (const cid of (m.data.candidates || [])) {
+    if (document.getElementById('cand-' + cid) || !d.proposals[cid]) continue;
+    $('#pendcands').insertAdjacentHTML('beforeend', candHTML(d.proposals[cid]));
+    added.push(d.proposals[cid]);
+  }
+  if (m.text) { $('#pendtext').textContent = m.text; $('#pendtext').hidden = false; }
+  layoutGrids();
+  return added;
+}
+
+// Follow one turn until it ends. onReady(proposal) is called for each candidate as soon as it can be heard (if
+// its session is the one shown). Resolves with the new assistant message, or null if it was stopped or replaced.
+function watch(tsid, job, t0, onReady = () => {}) {
+  const t = {job, t0, mid: null, ready: 0, said: 0, label: '', onReady};
+  turns.set(tsid, t);
+  t.done = (async () => {
+    let failed = false;
+    for (;;) {
+      await new Promise(r => setTimeout(r, 700));
+      if (turns.get(tsid) !== t) return null;  // stopped, or replaced by a newer request
+      if (Date.now() - t0 > 30 * 60e3) break;  // long pieces can take a while; the server caps spend per turn
+      let j;
+      try { j = await api('api/jobs/' + job); }
+      catch (err) { continue; }  // a server restart or network blip: keep waiting, the job resumes server-side
+      if (j.status === 'cancelled') { failed = true; break; }
+      const r = j.result || {};
+      if (r.message_id) t.mid = r.message_id;
+      t.label = r.detail || STATUS[j.status] || t.label;
+      const changed = (r.ready || 0) > t.ready || (r.said || 0) > t.said;
+      t.ready = Math.max(t.ready, r.ready || 0); t.said = Math.max(t.said, r.said || 0);
+      if (sid === tsid) {
+        if (t.mid && $('#pendmsg') && (changed || !document.querySelector('#pendcands .cand') && t.ready))
+          for (const c of await fillPending(t.mid)) t.onReady(c);
+        paintTurn();
+      }
+      if (j.status === 'done' || j.status === 'error') { failed = j.status === 'error'; break; }
+    }
+    if (turns.get(tsid) !== t) return null;
+    turns.delete(tsid);
+    if (sid === tsid) {
+      if (t.mid && !failed && $('#pendmsg')) {
+        for (const c of await fillPending(t.mid)) t.onReady(c);
+        const sk = $('#pending'); if (sk) sk.parentElement.remove();
+        $('#pendmsg').dataset.mid = t.mid;
+        for (const id of ['pendmsg', 'pendtext', 'pendcands']) { const el = document.getElementById(id); if (el) el.removeAttribute('id'); }
+        await refreshDecisions();  // the new answer's decision bar, and auto-accept's result
+      } else {
+        await loadSession(tsid);
+      }
+      syncBusy();
+    }
+    loadSessions();
+    return sid === tsid ? (lastSession.messages.filter(m => m.role !== 'user').slice(-1)[0] || null) : null;
+  })();
+  loadSessions();
+  return t;
+}
+
+// One conversational turn in the shown session. Resolves with the new assistant message (or null).
+async function runTurn(text, onReady = () => {}) {
+  const tsid = sid;
+  setBusy(true);
+  $('#log').insertAdjacentHTML('beforeend', `<div class="msg user">${who('user', Date.now()/1000)}<div class="b">${esc(text)}</div></div>${PENDING}`);
+  const empty = $('#log .empty'); if (empty) empty.remove();
+  document.querySelectorAll('#log .msg').forEach(m => { if (m.id !== 'pendmsg' && m.querySelector('.cand')) m.classList.add('older'); });
+  $('#log').scrollTop = $('#log').scrollHeight; stick = false;
+  let job;
+  try { ({job} = await api(`api/sessions/${tsid}/messages`, {method:'POST', body:{text}})); }
+  catch (err) { if (sid === tsid) await loadSession(tsid); syncBusy(); throw err; }
+  return watch(tsid, job, Date.now(), onReady).done;
+}
+
+// Plays candidates as they arrive, one after another, unless the user has taken over playback.
+function arrivalPlayer() {
+  let chain = Promise.resolve(), stops = userStops;
+  const played = new Set();
+  return {
+    played,
+    add(c, before = async () => {}) {
+      chain = chain.then(async () => {
+        if (stops !== userStops || played.has(c.id)) return;
+        const a = document.querySelector(`#cand-${c.id} audio`);
+        if (!a) return;
+        played.add(c.id);
+        await before(c);
+        if (stops !== userStops) return;
+        await playSequence([a]);
+      });
+      return chain;
+    },
+    done: () => chain,
+  };
+}
+
+async function send(e) {
+  e && e.preventDefault();
+  const text = $('#input').value.trim();
+  if (!text) return;
+  // "play B", "again", "loop A", "stop": the same cheap commands as by voice, handled here without a model turn.
+  const local = localCommand(text);
+  if (local) {
+    $('#input').value = ''; grow(); local.act();
+    $('#status').textContent = local.say; setTimeout(() => { $('#status').textContent = ''; }, 4000);
+    return;
+  }
+  if (busy) return;
+  $('#input').value = ''; grow();
+  const player = arrivalPlayer();
+  let msg;
+  try { msg = await runTurn(text, c => player.add(c)); }
+  catch (err) {
+    // The request never reached the server: give the words back rather than lose them.
+    if (!$('#input').value) { $('#input').value = text; grow(); }
+    $('#status').textContent = "Couldn't reach Salieri, so your message is back in the box. Press Enter to try again.";
+    setTimeout(() => { $('#status').textContent = ''; }, 8000);
+    return;
+  }
+  const cands = ((msg && msg.data && msg.data.candidates) || []).map(id => lastSession.proposals[id]).filter(Boolean);
+  for (const c of cands) player.add(c);  // any that were not heard yet
+}
+
+// The latest answer that has music (a note such as "Stopped; moved on." after it doesn't hide it).
+const lastAudios = () => [...([...document.querySelectorAll('#log .msg')].reverse().find(m => m.querySelector('audio'))
+  ?.querySelectorAll('audio') || [])];
+
+// Comparisons play back to back, once each, A then B then C. Resolves when done or stopped.
+let seqToken = 0, seqResolve = null, userStops = 0;
+function userStop() { userStops++; stopPlayback(); }
+let seqCurrent = null;
+// End a running sequence without touching other audio (the user took over playback by hand).
+function endSequence() {
+  seqToken++; seqCurrent = null;
+  if (seqResolve) { const r = seqResolve; seqResolve = null; r(); }
+}
+function stopPlayback() {
+  document.querySelectorAll('audio').forEach(a => { if (a !== voiceAudio) { a.pause(); a.loop = false; } });
+  endSequence();
+}
+function playSequence(auds) {
+  stopPlayback();
+  const token = seqToken;
+  return new Promise(resolve => {
+    seqResolve = resolve;
+    let i = 0;
+    const next = () => {
+      if (token !== seqToken) return;
+      if (i >= auds.length) { seqResolve = null; seqCurrent = null; resolve(); return; }
+      const a = auds[i++];
+      seqCurrent = a; a.currentTime = 0;
+      a.closest('.cand').scrollIntoView({block:'nearest'});
+      a.onended = () => setTimeout(next, 700);
+      a.play().catch(() => next());
+    };
+    next();
+  });
+}
+// Practice speed, like a podcast player's: each click steps to the next speed, shown as "0.75x". Same pitch.
+const SPEEDS = [1, 0.75, 0.5], SPEED_LABEL = {1: '1x', 0.75: '0.75x', 0.5: '0.5x'};
+const speedOf = a => (a && a.playbackRate) || 1;
+function setSpeed(a, r) {
+  if (!a) return;
+  a.preservesPitch = true; a.playbackRate = r; a.defaultPlaybackRate = r;
+  const b = a.closest('.cand').querySelector('.speed');
+  if (b) { b.textContent = SPEED_LABEL[r] || `${r}×`; b.setAttribute('aria-pressed', r !== 1); }
+  showNow();
+}
+let lastHeard = null;  // the version played most recently, for "keep that"
+document.addEventListener('play', e => {
+  if (e.target === voiceAudio) return;
+  lastHeard = e.target;
+  // Playing something by hand ends any running sequence, so nothing waits forever (and the mic comes back).
+  if (seqResolve && e.target !== seqCurrent) endSequence();
+  document.querySelectorAll('audio').forEach(a => { if (a !== e.target && a !== voiceAudio) a.pause(); });
+}, true);
+
+// Phones: while the microphone is open, the OS treats the page as a voice call. It turns other audio down (or
+// routes it to the earpiece) and back up when the call goes quiet, so music swings from loud to very quiet and the
+// voice comes out louder than the music. On touch devices, release the microphone while music plays and take it
+// back when the music stops. (The user cuts in by tapping instead of speaking while music plays.)
+const PHONE = matchMedia('(pointer: coarse)').matches;
+let micSender = null, micBack = null;
+const musicPlaying = () => [...document.querySelectorAll('audio')].some(a => a !== voiceAudio && !a.paused && !a.ended);
+async function releaseMicForMusic() {
+  if (!PHONE || !pc || !mic || micSender) return;
+  micSender = pc.getSenders().find(x => x.track && x.track.kind === 'audio') || null;
+  if (!micSender) return;
+  mic.getTracks().forEach(t => t.stop());
+  await micSender.replaceTrack(null).catch(() => {});
+}
+function regainMicAfterMusic() {
+  clearTimeout(micBack);
+  micBack = setTimeout(async () => {  // a short gap between candidates is not the end of the music
+    if (!micSender || musicPlaying() || !pc) return;
+    const sender = micSender; micSender = null;
+    try {
+      mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+      await sender.replaceTrack(mic.getAudioTracks()[0]);
+    } catch (err) { console.warn('microphone not restored', err); }
+  }, 1200);
+}
+document.addEventListener('play', e => { if (e.target !== voiceAudio) { clearTimeout(micBack); releaseMicForMusic(); } }, true);
+for (const ev of ['pause', 'ended']) document.addEventListener(ev, e => { if (e.target !== voiceAudio) regainMicAfterMusic(); }, true);
+
+$('#log').addEventListener('click', async e => {
+  const t = e.target;
+  const btn = t.closest('button');
+  if (btn && btn.dataset.play) {
+    const a = btn.closest('.cand').querySelector('audio');
+    if (a.paused) a.play().catch(() => {}); else a.pause();
+  }
+  const dbtn = t.closest('[data-accept],[data-reject],[data-undo]');
+  if (dbtn && !dbtn.disabled) {
+    dbtn.disabled = true;
+    const ds = dbtn.dataset;
+    if (ds.accept) await decide(ds.mid, {accept: ds.accept});
+    else if (ds.reject) await decide(ds.reject, {reject: true});
+    else await decide(ds.undo, {undo: true});
+  }
+  if (t.dataset.more) { const m = t.closest('.cand').querySelector('.more'); m.hidden = !m.hidden; t.textContent = m.hidden ? 'Details' : 'Hide details'; layoutGrids(); }
+  if (t.dataset.speed) setSpeed(t.closest('.cand').querySelector('audio'), SPEEDS[(SPEEDS.indexOf(speedOf(t.closest('.cand').querySelector('audio'))) + 1) % SPEEDS.length]);
+  if (t.dataset.loop) {
+    const a = t.closest('.cand').querySelector('audio'); endSequence();
+    a.loop = !a.loop; t.setAttribute('aria-pressed', a.loop);
+    if (a.loop) a.play(); else a.pause();
+  }
+  if (t.dataset.showmusic !== undefined) { t.closest('.cand').classList.add('open'); layoutGrids(); }
+  if (t.dataset.retry && !busy) { $('#input').value = t.dataset.retry; t.disabled = true; send(); }
+  if (t.dataset.suggest) { $('#input').value = t.dataset.suggest; grow(); $('#input').focus(); }
+  if (t.dataset.forget) { await api('api/memory/' + t.dataset.forget, {method:'DELETE'}); t.parentElement.textContent = 'Forgotten.'; }
+});
+// Seek by pressing or dragging along a candidate's bar.
+// Piano-comp checkbox: swap the audio between the plain render and the comping variant,
+// keeping the playhead where it was.
+$('#log').addEventListener('change', e => {
+  const t = e.target;
+  if (!t.dataset || !t.dataset.comp) return;
+  const a = t.closest('.cand').querySelector('audio');
+  const at = a.currentTime, wasPlaying = !a.paused;
+  a.src = t.checked ? t.dataset.compSrc : t.dataset.plainSrc;
+  a.addEventListener('loadedmetadata', () => { a.currentTime = Math.min(at, a.duration || at); if (wasPlaying) a.play().catch(() => {}); }, {once: true});
+});
+$('#log').addEventListener('pointerdown', e => {
+  const sc = e.target.closest('.scrub'); if (!sc) return;
+  const a = sc.closest('.cand').querySelector('audio');
+  const seek = ev => { const r = sc.getBoundingClientRect();
+    if (isFinite(a.duration)) { a.currentTime = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * a.duration; paint(a); } };
+  seek(e); sc.setPointerCapture(e.pointerId);
+  sc.onpointermove = seek; sc.onpointerup = () => { sc.onpointermove = sc.onpointerup = null; };
+});
+
+// Each candidate's play button, bar and time follow its audio; the bar above the composer shows what is playing.
+function paint(a) {
+  const card = a.closest('.cand'); if (!card) return;
+  const d = a.duration, t = a.currentTime;
+  card.querySelector('.scrub b').style.width = isFinite(d) && d ? `${100 * t / d}%` : '0';
+  card.querySelector('.tm').textContent = isFinite(d) ? `${fmtTime(t)} / ${fmtTime(d)}` : fmtTime(t);
+  if (nowAudio === a) $('#nowbar .tm').textContent = isFinite(d) ? `${fmtTime(t)} / ${fmtTime(d)}` : '';
+}
+let nowAudio = null;
+function showNow() {
+  const a = [...document.querySelectorAll('#log audio')].find(x => !x.paused);
+  nowAudio = a || null;
+  document.querySelectorAll('.cand.is-playing').forEach(c => { if (!a || c !== a.closest('.cand')) c.classList.remove('is-playing'); });
+  if (!a) { $('#nowbar').hidden = true; return; }
+  const card = a.closest('.cand'); card.classList.add('is-playing');
+  $('#nowbar .what').innerHTML = `<b>${esc(card.querySelector('.lab').textContent)}</b> · ${esc(card.querySelector('.ti').textContent)}${a.loop ? ' · looping' : ''}${a.playbackRate !== 1 ? ` · ${a.playbackRate}x` : ''}`;
+  $('#nowbar').hidden = false; paint(a);
+}
+for (const type of ['play', 'pause', 'ended', 'emptied']) document.addEventListener(type, e => { if (e.target.closest && e.target.closest('#log')) showNow(); }, true);
+for (const type of ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked']) document.addEventListener(type, e => { if (e.target.closest && e.target.closest('.cand')) paint(e.target); }, true);
+$('#nowbar .what').onclick = () => nowAudio && nowAudio.closest('.cand').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+$('#nowstop').onclick = () => { userStop(); document.querySelectorAll('[data-loop]').forEach(b => b.setAttribute('aria-pressed', 'false')); };
+
+// The message box grows with what is typed, up to a few lines.
+const grow = () => { const el = $('#input'); el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 200) + 'px'; };
+$('#input').addEventListener('input', grow);
+$('#composer').addEventListener('submit', send);
+$('#send').addEventListener('click', e => busy ? stopTurn() : send(e));
+$('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) send(e); });
+// A tap opens a session; a second tap on the same name soon after renames it instead (double-click on desktop,
+// double-tap on a phone, where the drawer waits a moment before closing so the second tap can land).
+let lastTap = {id: null, t: 0}, closeTimer = null;
+$('#sessions').addEventListener('click', e => {
+  if (e.target.isContentEditable || SV.editing) return;
+  const act = e.target.closest('[data-act]'), row = e.target.closest('.sess');
+  if (act && act.tagName !== 'SELECT') { e.stopPropagation(); return sessionAction(act.dataset.act, row, act); }
+  if (e.target.closest('.ib, .pmenu')) return;
+  if (SV.menu) return closeMenus();
+  const folder = e.target.closest('.fblock > .folder');
+  if (folder) {
+    const fid = folder.parentElement.dataset.fid, now = Date.now();
+    if (e.target.closest('.fname') && lastTap.id === 'f:' + fid && now - lastTap.t < 400) {  // double-tap: rename, unfold
+      lastTap = {id: null, t: 0}; clearTimeout(SV.foldTimer); SV.shut.delete(fid); saveShut(); folder.classList.remove('shut');
+      return renameFolderAt(folder.parentElement);
+    }
+    lastTap = {id: 'f:' + fid, t: now};
+    SV.shut.has(fid) ? SV.shut.delete(fid) : SV.shut.add(fid); saveShut();
+    folder.classList.toggle('shut');
+    clearTimeout(SV.foldTimer); SV.foldTimer = setTimeout(renderSessions, 400);  // wait out a possible double-tap
+    return;
+  }
+  if (!row || row.classList.contains('gone')) return;
+  if (getSelection().toString() && row.contains(getSelection().anchorNode)) return;  // selecting text isn't opening
+  const id = row.dataset.id, now = Date.now();
+  if (e.target.closest('.t') && lastTap.id === id && now - lastTap.t < 400) {
+    lastTap = {id: null, t: 0}; clearTimeout(closeTimer);
+    return renameSessionAt(document.querySelector(`.sess[data-id="${id}"]`) || row);
+  }
+  lastTap = {id, t: now};
+  document.querySelectorAll('.sess.on').forEach(x => x.classList.remove('on')); row.classList.add('on');  // answer the tap at once
+  if (id !== sid) loadSession(id);
+  clearTimeout(closeTimer); closeTimer = setTimeout(closeSide, $('#side').classList.contains('open') ? 400 : 0);
+});
+$('#sessions').addEventListener('dblclick', e => e.preventDefault());  // the click handler above does the renaming
+$('#sessions').addEventListener('change', async e => {
+  if (e.target.dataset.act !== 'move') return;
+  const id = e.target.closest('.sess').dataset.id, v = e.target.value;
+  if (v === '+') return newFolder(id);
+  await patchSession(id, {folder_id: v || null});
+  if (v) { SV.shut.delete(v); saveShut(); }
+  loadSessions();
+});
+$('#listmenu').onclick = e => { e.stopPropagation(); SV.menu = SV.menu === 'list' ? null : 'list'; renderListMenu(); renderSessions(); };
+$('#sessview header').addEventListener('click', e => {
+  const act = e.target.closest('.pmenu [data-act]')?.dataset.act; if (!act) return;
+  SV.menu = null;
+  if (act === 'newfolder') return newFolder();
+  if (act === 'collapse') SV.folders.forEach(f => SV.shut.add(f.id));
+  if (act === 'expand') SV.shut.clear();
+  if (act === 'archived') SV.showArchived = !SV.showArchived;
+  saveShut(); renderListMenu(); renderSessions();
+});
+document.addEventListener('click', e => { if (SV.menu && !e.target.closest('.pmenu, #listmenu, [data-act=fmenu]')) closeMenus(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && SV.menu && !SV.editing) closeMenus(); });
+// Drag a session onto a folder, onto the main list (out of its folder) or onto Archived.
+let dragId = null;
+$('#sessions').addEventListener('dragstart', e => {
+  const row = e.target.closest?.('.sess'); if (!row || SV.editing) return e.preventDefault();
+  dragId = row.dataset.id; row.classList.add('drag'); $('#sessions').classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sessionName(findSession(dragId) || {}));
+  document.querySelector('.archdrop')?.classList.add('show');
+});
+const dropZone = e => dragId && e.target.closest('[data-drop]');
+$('#sessions').addEventListener('dragover', e => {
+  const z = dropZone(e); if (!z) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('.dropon').forEach(x => x !== z && x.classList.remove('dropon')); z.classList.add('dropon');
+});
+$('#sessions').addEventListener('dragleave', e => { if (!e.currentTarget.contains(e.relatedTarget)) document.querySelectorAll('.dropon').forEach(x => x.classList.remove('dropon')); });
+$('#sessions').addEventListener('dragend', () => { dragId = null; $('#sessions').classList.remove('dragging'); document.querySelectorAll('.dropon, .drag, .archdrop.show').forEach(x => x.classList.remove('dropon', 'drag', 'show')); });
+$('#sessions').addEventListener('drop', async e => {
+  const z = dropZone(e); if (!z) return;
+  e.preventDefault();
+  const id = dragId, s = findSession(id), to = z.dataset.drop; dragId = null;
+  if (!s) return;
+  if (to === 'archive') { if (!s.archived) await patchSession(id, {archived: true}); }
+  else {
+    const body = {};
+    if ((s.folder_id || '') !== to) body.folder_id = to || null;
+    if (s.archived) body.archived = false;  // dragged out of Archived: back in the list
+    if (Object.keys(body).length) await patchSession(id, body);
+    if (to) { SV.shut.delete(to); saveShut(); }
+  }
+  loadSessions();
+});
+let searchTimer = null;
+$('#search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadSessions, 150); });
+$('#newbtn').onclick = async () => { showPanel(null); const s = await api('api/sessions', {method:'POST'}); await loadSession(s.id); closeSide(); $('#input').focus(); };
+// Rename in place: double-click edits the name as text (Enter saves, Escape cancels, clicking away saves).
+// A single click or a drag only selects text, like any other text on the page.
+$('#piecename').ondblclick = async () => {
+  const el = $('#piecename'), id = sid;
+  if (!id || el.isContentEditable) return;
+  const before = el.textContent, name = await editInPlace(el);
+  if (!name) return;
+  try { await patchSession(id, {name}); loadSessions(); }
+  catch (e) { el.textContent = before; }
+};
+
+// The sidebar has three tabs, picked by the icons along its top: sessions, personal memory and settings (no pop-ups).
+const TABS = {sessions: '#sessview', memory: '#memory', settings: '#settings'};
+function showPanel(name) {
+  name = name || 'sessions';
+  for (const [n, sel] of Object.entries(TABS)) {
+    $(sel).hidden = n !== name;
+    const t = $('#tab-' + n); t.setAttribute('aria-selected', n === name); t.tabIndex = n === name ? 0 : -1;
+  }
+}
+async function openTab(name) {
+  if (name === 'settings') await loadSettings();
+  else if (name === 'memory') await loadMemory();
+  else loadSessions();
+  showPanel(name);
+}
+const TAB_ORDER = Object.keys(TABS);
+TAB_ORDER.forEach(n => $('#tab-' + n).onclick = () => openTab(n));
+$('#sidetabs').addEventListener('keydown', e => {  // arrow keys move between tabs, as in any tab list
+  const i = TAB_ORDER.findIndex(n => $('#tab-' + n) === document.activeElement);
+  if (i < 0) return;
+  const j = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: TAB_ORDER.length - 1}[e.key];
+  if (j === undefined) return;
+  e.preventDefault();
+  const n = TAB_ORDER[(j + TAB_ORDER.length) % TAB_ORDER.length];
+  $('#tab-' + n).focus(); openTab(n);
+});
+// Provider, key, model and reasoning: each saves as it changes. Keys go to the server and never come back.
+const LEVEL_NAMES = {off:'Off', minimal:'Minimal', low:'Low', medium:'Medium', high:'High', xhigh:'Extra high', max:'Max'};
+let S = null;
+function fillProvider() {
+  $('#prov').innerHTML = Object.entries(S.providers).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  $('#prov').value = S.provider;
+  const k = S.keys[S.provider];
+  $('#apikey').value = '';
+  $('#apikey').placeholder = k.saved ? `Saved key ${k.hint}` : k.server ? "Using the server's key" : 'Paste an API key';
+  $('#keyclear').hidden = !k.saved;
+  $('#keyhint').textContent = S.provider === 'openai_compatible' ? 'Leave empty if the server needs no key.' : k.saved ? 'Paste a new key to replace it.' : '';
+  $('#urlrow').hidden = S.provider !== 'openai_compatible';
+  $('#baseurl').value = S.base_url;
+  fillReasoning();
+}
+function fillReasoning() {
+  const lv = S.levels;
+  $('#reasonslider').hidden = !lv || !lv.length;
+  if (!lv || !lv.length) { $('#reasonhint').textContent = "This model doesn't reason, so there is nothing to set."; return; }
+  const i = Math.max(0, lv.indexOf(S.effective_reasoning));
+  $('#reason').max = lv.length - 1; $('#reason').value = i;
+  $('#reasonhint').textContent = `${LEVEL_NAMES[lv[i]]}. The most the composer may use; it uses less for its quick first take.`;
+}
+async function fillModels(refresh) {
+  const hint = $('#modelhint'), btn = $('#modelrefresh');
+  hint.classList.remove('bad');
+  let got;
+  try {
+    btn.classList.add('busy'); btn.disabled = true;
+    got = refresh ? await api('api/models/refresh', {method:'POST', body:{provider:S.provider}})
+                  : await api('api/models?provider=' + S.provider);
+  } catch (e) {  // keep showing the list we had, with what went wrong
+    const had = await api('api/models?provider=' + S.provider).catch(() => ({models:[]}));
+    got = {models: had.models || [], fetched: had.fetched, problem: e.detail || 'Couldn\'t load the model list.'};
+  }
+  finally { btn.classList.remove('busy'); btn.disabled = false; }
+  const ms = got.models || [];
+  const opts = ms.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`);
+  if (S.model && !ms.some(m => m.id === S.model)) opts.unshift(`<option value="${esc(S.model)}">${esc(S.model)}</option>`);
+  $('#model').innerHTML = opts.join('') || '<option value="">No models yet</option>';
+  $('#model').value = S.model || '';
+  if (got.problem) { hint.textContent = got.problem; hint.classList.add('bad'); }
+  else hint.textContent = ms.length ? `${ms.length} models, updated ${ago(got.fetched).toLowerCase()}.` : '';
+  if (!S.model && ms.length) { S = await api('api/settings', {method:'PUT', body:{model:ms[0].id}}); $('#model').value = S.model; fillReasoning(); }
+}
+const putSettings = async body => { S = await api('api/settings', {method:'PUT', body}); };
+$('#prov').addEventListener('change', async () => { await putSettings({provider:$('#prov').value}); fillProvider(); fillModels(false); });
+$('#model').addEventListener('change', async () => { if ($('#model').value) { await putSettings({model:$('#model').value}); fillReasoning(); } });
+$('#reason').addEventListener('input', () => { const lv = S.levels[+$('#reason').value]; $('#reasonhint').textContent = `${LEVEL_NAMES[lv]}. The most the composer may use; it uses less for its quick first take.`; });
+$('#reason').addEventListener('change', async () => { await putSettings({reasoning:S.levels[+$('#reason').value]}); fillReasoning(); });
+$('#apikey').addEventListener('change', async () => {
+  const v = $('#apikey').value.trim(); if (!v) return;
+  await putSettings({api_keys:{[S.provider]:v}}); fillProvider(); fillModels(true);
+});
+$('#apikey').addEventListener('keydown', e => { if (e.key === 'Enter') $('#apikey').blur(); else if (e.key === 'Escape') { $('#apikey').value = ''; $('#apikey').blur(); } });
+$('#keyclear').onclick = async () => { await putSettings({api_keys:{[S.provider]:''}}); fillProvider(); };
+$('#baseurl').addEventListener('change', async () => {
+  try { await putSettings({base_url:$('#baseurl').value.trim()}); fillProvider(); fillModels(true); }
+  catch (e) { $('#modelhint').textContent = e.detail || 'That URL was not saved.'; $('#modelhint').classList.add('bad'); }
+});
+$('#baseurl').addEventListener('keydown', e => { if (e.key === 'Enter') $('#baseurl').blur(); });
+$('#modelrefresh').onclick = () => fillModels(true);
+
+async function loadSettings() {
+  const s = S = await api('api/settings');
+  $('#pm').checked = s.personal_memory; $('#aa').checked = !!s.auto_accept; $('#ps').checked = s.practice_speed !== false; document.body.classList.toggle('nospeed', s.practice_speed === false); $('#pro').value = s.proactivity; $('#nsm').value = s.new_session_minutes;
+  fillProvider(); fillModels(false); fillAvatars();
+}
+function fillAvatars() {
+  document.querySelectorAll('img.av').forEach(i => { i.src = `api/avatar/${i.dataset.av}?v=${AVV}`; });
+  document.querySelectorAll('.avreset').forEach(b => { b.hidden = !(S && S.avatars && S.avatars[b.dataset.role]); });
+}
+// A picked image is cropped to a centered square and shrunk to 128px in the page, so uploads stay small.
+function shrinkImage(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const n = 128, side = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+      c.width = c.height = n;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, n, n);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error('not an image')); };
+    img.src = url;
+  });
+}
+let avRole = null;
+const avHint = msg => { $('#avhint').textContent = msg || ''; $('#avhint').hidden = !msg; $('#avhint').classList.toggle('bad', !!msg); };
+async function setAvatar(role, image) {
+  try { await api('api/avatar/' + role, {method:'PUT', body:{image}}); avHint(''); }
+  catch (e) { avHint(e.detail || 'That picture was not saved.'); return; }
+  S = await api('api/settings'); AVV = Date.now(); fillAvatars();
+}
+document.querySelectorAll('.avbtn').forEach(b => b.onclick = () => { avRole = b.dataset.role; $('#avfile').value = ''; $('#avfile').click(); });
+document.querySelectorAll('.avreset').forEach(b => b.onclick = () => setAvatar(b.dataset.role, ''));
+$('#avfile').addEventListener('change', async () => {
+  const f = $('#avfile').files[0]; if (!f || !avRole) return;
+  try { await setAvatar(avRole, await shrinkImage(f)); }
+  catch { avHint('That file isn\'t a picture this browser can read.'); }
+});
+const saveSettings = () => api('api/settings', {method:'PUT', body:{personal_memory:$('#pm').checked, auto_accept:$('#aa').checked, practice_speed:$('#ps').checked,
+  proactivity:$('#pro').value, new_session_minutes:+$('#nsm').value || 30}});
+$('#ps').addEventListener('change', () => document.body.classList.toggle('nospeed', !$('#ps').checked));
+['#pm','#aa','#ps','#pro','#nsm'].forEach(s => $(s).addEventListener('change', saveSettings));
+
+// memory
+async function loadMemory() {
+  const ms = await api('api/memory');
+  $('#memlist').innerHTML = ms.map(m => `<div class="memitem"><textarea data-mid="${m.id}">${esc(m.text)}</textarea><button data-del="${m.id}">Delete</button></div>`).join('');
+}
+$('#memlist').addEventListener('change', e => { if (e.target.dataset.mid) api('api/memory/' + e.target.dataset.mid, {method:'PUT', body:{text:e.target.value}}); });
+$('#memlist').addEventListener('click', async e => { if (e.target.dataset.del) { await api('api/memory/' + e.target.dataset.del, {method:'DELETE'}); loadMemory(); } });
+$('#addmem').onclick = async () => { const t = $('#newmem').value.trim(); if (t) { await api('api/memory', {method:'POST', body:{text:t}}); $('#newmem').value=''; loadMemory(); } };
+
+// On a phone the sidebar is a drawer over the page; tapping outside it closes it.
+function closeSide() { $('#side').classList.remove('open'); const s = $('#scrim'); if (s) s.remove(); }
+$('#menubtn').onclick = () => {
+  if ($('#side').classList.contains('open')) return closeSide();
+  $('#side').classList.add('open'); loadSessions();
+  const s = document.createElement('div'); s.id = 'scrim'; s.onclick = closeSide; document.body.appendChild(s);
+};
+const phone = matchMedia('(max-width: 760px)');
+const fitPhone = () => { $('#menubtn').style.display = phone.matches ? '' : 'none'; if (!phone.matches) closeSide(); };
+phone.addEventListener('change', fitPhone); fitPhone();
+
+// ---- voice (GPT-Live over WebRTC, client delegation) ---------------------------------------
+// The voice model only talks and listens. Musical requests go to the Conductor; the voice model speaks the
+// stored reply, then the app plays the candidates with the microphone muted so the music isn't heard as speech.
+const voiceAudio = new Audio(); voiceAudio.autoplay = true;
+let pc = null, dc = null, mic = null, voiceSid = null, voiceReady = false;
+let userBuf = '', lastOut = 0, outSince = 0, working = false, narrating = false, turnSeq = 0, evn = 0;
+const ev = (type, extra={}) => dc && dc.readyState === 'open' && dc.send(JSON.stringify({type, event_id: `e${++evn}_${Date.now()}`, ...extra}));
+const caption = t => $('#caption').textContent = t;
+
+async function startVoice() {
+  $('#talk').disabled = true; caption('Connecting…');
+  try {
+    pc = new RTCPeerConnection();
+    pc.addEventListener('track', e => {
+      const stream = new MediaStream([e.track]);
+      voiceAudio.srcObject = stream; voiceAudio.play().catch(()=>{});
+      watchVoiceLevel(stream);
+    });
+    mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+    mic.getAudioTracks().forEach(t => pc.addTrack(t, mic));
+    dc = pc.createDataChannel('oai-events');
+    dc.addEventListener('message', ({data}) => onVoiceEvent(JSON.parse(data)));
+    dc.addEventListener('close', () => { if (!closing) stopVoice(); });
+    await pc.setLocalDescription(await pc.createOffer());
+    if (pc.iceGatheringState !== 'complete') await new Promise(res => {
+      const done = () => { if (pc.iceGatheringState === 'complete') res(); };
+      pc.addEventListener('icegatheringstatechange', done); setTimeout(res, 5000);
+    });
+    const r = await fetch('api/voice/session', {method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({sdp: pc.localDescription.sdp, session_id: sid})});
+    if (!r.ok) throw new Error(await r.text());
+    const ans = await r.json();
+    voiceSid = ans.id;
+    await pc.setRemoteDescription({type:'answer', sdp: ans.sdp});
+  } catch (err) {
+    caption('Voice failed: ' + (err.message || err)); stopVoice(true);
+  } finally { $('#talk').disabled = false; }
+}
+
+let lastUsage = null, closing = null;
+function postVoiceUsage() {
+  if (!lastUsage) return;
+  const body = {session_id: sid, voice_session_id: voiceSid, usage: lastUsage}; lastUsage = null;
+  api('api/voice/usage', {method:'POST', body}).catch(()=>{});
+}
+// Closing or reloading the tab skips the graceful close, so send the last usage we saw; keepalive lets the
+// request outlive the page.
+addEventListener('pagehide', () => {
+  if (!lastUsage) return;
+  const body = JSON.stringify({session_id: sid, voice_session_id: voiceSid, usage: lastUsage}); lastUsage = null;
+  fetch('api/voice/usage', {method: 'POST', keepalive: true, headers: {'content-type': 'application/json'}, body})
+    .catch(() => {});
+});
+// Graceful close: ask the session to close and keep the transport up until session.closed reports final usage.
+async function stopVoice(keepCaption) {
+  if (!pc && !mic) return;
+  if (dc && dc.readyState === 'open' && !closing) {
+    closing = {}; closing.done = new Promise(r => closing.res = r);
+    ev('session.close'); caption('Ending…');
+    await Promise.race([closing.done, new Promise(r => setTimeout(r, 3000))]);
+  }
+  closing = null;
+  postVoiceUsage();
+  mic && mic.getTracks().forEach(t => t.stop());
+  dc && dc.close(); pc && pc.close();
+  pc = dc = mic = null; voiceReady = false; voiceAudio.srcObject = null; micSender = null;
+  $('#talk').classList.remove('on'); $('#talk').title = 'Talk to Salieri (Space stops playback)';
+  if (!keepCaption) caption('');
+}
+
+function setMic(on) {
+  if (!mic) return;
+  mic.getAudioTracks().forEach(t => t.enabled = on);
+  ev(on ? 'session.input_audio.unmute' : 'session.input_audio.mute');
+}
+
+// The transcript runs ahead of the audio, so "done speaking" means the voice's own audio has gone quiet.
+let levelCtx = null, lastSound = 0;
+function watchVoiceLevel(stream) {
+  try {
+    levelCtx = levelCtx || new AudioContext();
+    const an = levelCtx.createAnalyser(); an.fftSize = 1024;
+    levelCtx.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    setInterval(() => {
+      if (levelCtx.state === 'suspended') levelCtx.resume().catch(()=>{});
+      an.getFloatTimeDomainData(buf);
+      let sum = 0; for (const x of buf) sum += x * x;
+      if (Math.sqrt(sum / buf.length) > 0.01) lastSound = Date.now();
+    }, 50);
+  } catch (e) { console.warn('voice level watch failed', e); }
+}
+const waitQuiet = (ms=900, max=30000) => new Promise(res => {
+  const t0 = Date.now();
+  const tick = () => {
+    const now = Date.now();
+    const heard = outSince > t0 - 50;
+    const quiet = now - lastOut > ms && now - lastSound > ms;
+    if ((heard && quiet) || now - t0 > max) return res();
+    setTimeout(tick, 100);
+  };
+  setTimeout(tick, 400);
+});
+
+// The mic stays open during music so the user can always cut in; their first words stop the music.
+// (The voice itself is silenced while music plays.)
+async function playMusic(auds) {
+  voiceAudio.muted = true;
+  await playSequence(auds);
+  voiceAudio.muted = false;
+}
+
+// Cheap commands never reach a model; parseCommand (commands.js) accepts only whole-utterance commands.
+function localCommand(text) {
+  const cmd = parseCommand(text);
+  const auds = lastAudios();
+  if (!cmd || !auds.length) return null;
+  if (cmd.kind === 'stop') return {say: 'Stopped.', act: () => userStop()};
+  if (cmd.kind === 'replay') return {say: 'Playing them again.', act: () => playMusic(auds)};
+  if (cmd.kind === 'speed') {  // the one playing or heard last, else the only one
+    const a = auds.find(x => !x.paused) || (auds.includes(lastHeard) ? lastHeard : auds.length === 1 ? auds[0] : null);
+    if (!a) return null;
+    const name = a.closest('.cand').querySelector('.lab').textContent;
+    return {say: cmd.rate === 1 ? `${name} at full speed.` : `${name} at ${cmd.rate === 0.5 ? 'half' : 'three-quarter'} speed, same pitch.`,
+      act: () => { setSpeed(a, cmd.rate); if (a.paused) playMusic([a]); }};
+  }
+  // decisions act on the latest answer: its versions, minus examples
+  const msg = auds.length && auds[0].closest('.msg'), mid = msg && msg.dataset.mid;
+  if (cmd.kind === 'reject' || cmd.kind === 'undo') {
+    const bar = msg && msg.querySelector('.decide');
+    if (!bar) return null;
+    if (cmd.kind === 'undo') return bar.querySelector('[data-undo]') ? {say: 'Taken back.', act: () => decide(mid, {undo: true})} : null;
+    if (bar.classList.contains('rejected')) return {say: 'Already turned down.', act: () => {}};
+    return {say: 'Turned down. Tell me what you want instead, or ask for something new.', act: () => decide(mid, {reject: true})};
+  }
+  const offered = auds.filter(x => !x.closest('.cand').classList.contains('example'));
+  // keep with no letter: the only version, else the one playing or heard last in that answer
+  const a = cmd.pick ? auds.find(x => x.closest('.cand').querySelector('.lab').textContent.toLowerCase() === cmd.pick)
+    : offered.length === 1 ? offered[0] : offered.includes(lastHeard) ? lastHeard : null;
+  if (!a) return null;
+  if (cmd.kind === 'keep') {
+    const card = a.closest('.cand');
+    if (card.classList.contains('example') || !mid) return null;
+    const what = `${card.querySelector('.lab').textContent} · ${card.querySelector('.ti').textContent}`;
+    return {say: card.classList.contains('current') ? `${what} is already the current version.`
+      : `Accepted ${what}. It's the current version now; your next request builds on it.`,
+      act: () => { if (!card.classList.contains('current')) decide(mid, {accept: card.id.slice(5)}); }};
+  }
+  const name = cmd.pick.toUpperCase();
+  if (cmd.kind === 'loop') return {say: `Looping ${name}. Say stop, or press space, to end it.`,
+    act: () => { setMic(true); a.loop = true; a.play(); }};
+  return {say: `Here's ${name}.`, act: () => playMusic([a])};
+}
+
+// Speak one piece of a result, then wait until the voice's audio has finished.
+async function speak(delegationId, text, quietMs = 800) {
+  ev('session.commentary.append', {delegation_id: delegationId, content: text.slice(0, 1800)});
+  await waitQuiet(quietMs);
+}
+
+// What was said since the last request. The delegation event carries no text, so we rebuild the request from
+// the transcripts. If the voice replied in between (small talk, a clarifying question, or a mis-heard phrase it
+// answered), the composer gets the short exchange instead of one run-on string.
+let convo = [];
+function noteSpeech(who, delta) {
+  const last = convo[convo.length - 1];
+  if (last && last.who === who) last.text += delta; else convo.push({who, text: delta});
+}
+function takeRequest() {
+  const turns = convo.map(t => ({...t, text: t.text.trim()})).filter(t => t.text);
+  convo = []; userBuf = '';
+  // drop the voice's own trailing words (e.g. "On it.") and anything before the user's first words
+  while (turns.length && turns[turns.length - 1].who === 'voice') turns.pop();
+  while (turns.length && turns[0].who === 'voice') turns.shift();
+  const users = turns.filter(t => t.who === 'user');
+  const last = users.length ? users[users.length - 1].text : '';
+  if (turns.length === users.length) return {text: users.map(t => t.text).join(' '), last};
+  return {last, text: 'Spoken exchange since the last request (speech recognition can mishear):\n'
+    + turns.map(t => (t.who === 'user' ? 'User: ' : 'Salieri voice: ') + t.text).join('\n')};
+}
+
+async function onDelegation(delegationId) {
+  const {text, last} = takeRequest();
+  if (!text) { ev('session.commentary.append', {delegation_id: delegationId, content: "Sorry, I didn't catch that."}); return; }
+  const local = localCommand(last);
+  if (local) {
+    ev('session.commentary.append', {delegation_id: delegationId, content: local.say});
+    await waitQuiet(700, 6000); local.act(); return;
+  }
+  if (working) await cancelTurn();  // a new request while one is running replaces it
+  working = true; caption('');
+  const myTurn = ++turnSeq;
+  try {
+    // Each version is introduced and played as soon as it is ready, while the composer writes the next.
+    const player = arrivalPlayer();
+    const intro = async c => {
+      narrating = true;
+      await speak(delegationId, `${c.label}: ${c.idea || c.title || ''}`, 600);
+    };
+    const playReady = c => { if (myTurn === turnSeq) player.add(c, async c2 => { voiceAudio.muted = false; await intro(c2); voiceAudio.muted = true; }); };
+    const msg = await runTurn(text, playReady);
+    if (myTurn !== turnSeq) return;
+    if (!msg) { await speak(delegationId, 'Something went wrong.'); return; }
+    await player.done();
+    voiceAudio.muted = false;
+    const cands = ((msg.data && msg.data.candidates) || []).map(id => lastSession.proposals[id]).filter(Boolean);
+    narrating = true;
+    if (!player.played.size || !cands.length) await speak(delegationId, msg.text);
+    for (const c of cands) playReady(c);
+    await player.done();
+    voiceAudio.muted = false;
+    // The decision card, spoken: eyes-free, the question is asked aloud once the music has played.
+    const bar = document.querySelector(`#log .msg[data-mid="${msg.id}"] .decide`);
+    if (myTurn === turnSeq && bar && !bar.classList.contains('done')) {
+      const n = bar.querySelectorAll('[data-accept]').length;
+      await speak(delegationId, n > 1 ? 'Which one should I keep? Say keep A, keep B, or no.' : 'Keep it? Say yes, or no.');
+    }
+  } finally { if (myTurn === turnSeq) { working = false; narrating = false; } }
+}
+
+function onVoiceEvent(e) {
+  switch (e.type) {
+    case 'session.started':
+      voiceReady = true; $('#talk').classList.add('on'); $('#talk').title = 'End the conversation';
+      caption('Listening. Talk whenever you like.'); break;
+    case 'session.input_transcript.delta':
+      userBuf += e.delta; noteSpeech('user', e.delta); caption('Heard: ' + userBuf.slice(-160));
+      // Barge-in: real words while music plays or results are being read out end that run immediately.
+      if ((narrating || seqResolve) && (userBuf.match(/[a-z']+/gi) || []).length >= 2) {
+        narrating = false; userStop(); voiceAudio.muted = false;
+      }
+      break;
+    case 'session.output_transcript.delta':
+      lastOut = outSince = Date.now();
+      if (!narrating) noteSpeech('voice', e.delta);
+      if (userBuf) { userBuf = ''; caption(''); }
+      break;
+    case 'session.delegation.created':
+      onDelegation(e.delegation.id); break;
+    case 'session.paused': caption('Standing by. Talk to wake.'); break;
+    case 'session.resumed': caption('Listening.'); break;
+    case 'session.usage.updated':
+      lastUsage = e.usage || e; break;
+    case 'session.closed':
+      if (e.usage) lastUsage = e.usage;
+      if (closing) closing.res(); else stopVoice(); break;
+    case 'error':
+      console.warn('voice error', e); if (e.error && /fatal|closed/i.test(e.error.code || '')) caption('Voice error: ' + e.error.message); break;
+  }
+}
+
+$('#talk').onclick = () => pc ? stopVoice() : startVoice();
+// A, B, C... play or pause that version of the latest answer.
+document.addEventListener('keydown', e => {
+  const el = document.activeElement;
+  if (e.metaKey || e.ctrlKey || e.altKey || el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.isContentEditable) return;
+  if (/^[yn]$/i.test(e.key)) {  // thumbs up (the one playing or heard last, or the only one) / thumbs down
+    const local = localCommand(e.key.toLowerCase() === 'y' ? 'yes' : 'no');
+    if (local) { e.preventDefault(); local.act(); $('#status').textContent = local.say; setTimeout(() => { $('#status').textContent = ''; }, 4000); }
+    return;
+  }
+  if (!/^[a-h]$/i.test(e.key)) return;
+  const card = [...document.querySelectorAll('#log .msg')].reverse().map(m => [...m.querySelectorAll('.cand')]).find(cs => cs.length)
+    ?.find(c => c.querySelector('.lab').textContent.toLowerCase() === e.key.toLowerCase());
+  const a = card && card.querySelector('audio'); if (!a) return;
+  e.preventDefault(); endSequence();
+  if (a.paused) { a.play().catch(() => {}); card.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } else a.pause();
+});
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT'
+      && !document.activeElement.isContentEditable) {
+    e.preventDefault(); userStop(); voiceAudio.muted = false; if (mic) setMic(true);
+  }
+});
+
+(async () => { const s = await api('api/sessions/current'); loadSession(s.id); })();
+api('api/settings').then(s => document.body.classList.toggle('nospeed', s.practice_speed === false)).catch(() => {});
+</script>
+</body>
+</html>

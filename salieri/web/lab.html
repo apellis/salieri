@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salieri listening lab</title>
+<style>
+body { margin:0; padding:16px; background:#14151a; color:#e7e6e1; font:15px/1.45 system-ui, sans-serif; max-width:760px; }
+a { color:#d9a85b; }
+.pair { border:1px solid #2c2f39; border-radius:8px; padding:12px; margin:12px 0; background:#1c1e25; }
+.pair h3 { margin:0 0 4px; font-size:15px; }
+.notes { color:#9a9ba3; font-size:13px; margin-bottom:8px; }
+.row { display:flex; gap:10px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+.row b { width:1.2em; color:#d9a85b; }
+audio { height:32px; }
+button { font:inherit; color:#e7e6e1; background:#1c1e25; border:1px solid #2c2f39; border-radius:6px; padding:4px 10px; cursor:pointer; }
+button.on { border-color:#d9a85b; color:#d9a85b; }
+.ans { color:#9a9ba3; font-size:13px; }
+textarea { width:100%; min-height:60px; font:inherit; color:#e7e6e1; background:#101116; border:1px solid #2c2f39; border-radius:6px; padding:6px; }
+</style></head>
+<body>
+<a href="./">Back</a>
+<h2 style="font-size:17px">Open strings versus fretted</h2>
+<p>Each pair plays the same notes twice: once on open strings, once fretted on lower strings. Pick the one you think is open, then reveal.</p>
+<div id="pairs"></div>
+<p><textarea id="notes" placeholder="Anything else you heard (optional)"></textarea></p>
+<button id="save">Save answers</button> <span id="saved" class="ans"></span>
+<script>
+let data, picks = {};
+fetch('api/lab/e2').then(r => r.json()).then(d => {
+  data = d;
+  document.getElementById('pairs').innerHTML = d.pairs.map((p, i) => `<div class="pair">
+    <h3>${p.tuning}</h3><div class="notes">${p.notes}</div>
+    ${['X','Y'].map(k => `<div class="row"><b>${k}</b><audio controls preload="none" src="media/${p[k]}"></audio>
+      <button data-i="${i}" data-k="${k}">This one is open</button></div>`).join('')}
+    <div class="row"><button data-reveal="${i}">Reveal</button><span class="ans" id="ans${i}"></span></div></div>`).join('');
+});
+document.addEventListener('play', e => document.querySelectorAll('audio').forEach(a => { if (a !== e.target) a.pause(); }), true);
+document.getElementById('pairs').addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.k) {
+    picks[t.dataset.i] = t.dataset.k;
+    t.closest('.pair').querySelectorAll('button[data-k]').forEach(b => b.classList.toggle('on', b === t));
+  }
+  if (t.dataset.reveal !== undefined) {
+    const p = data.pairs[t.dataset.reveal], pick = picks[t.dataset.reveal];
+    document.getElementById('ans' + t.dataset.reveal).textContent =
+      `X was ${p.answer.X}, Y was ${p.answer.Y}.` + (pick ? (p.answer[pick] === 'open' ? ' You picked right.' : ' You picked the fretted one.') : '');
+  }
+});
+document.getElementById('save').onclick = async () => {
+  const answers = data.pairs.map((p, i) => ({tuning: p.tuning, picked: picks[i] || null, correct: picks[i] ? p.answer[picks[i]] === 'open' : null}));
+  await fetch('api/lab/e2/answers', {method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({answers, notes: document.getElementById('notes').value})});
+  document.getElementById('saved').textContent = 'Saved.';
+};
+</script></body></html>

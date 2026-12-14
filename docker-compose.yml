@@ -1,0 +1,28 @@
+# Self-hosted Salieri. Quick start: see docs/install.md.
+#   cp .env.example .env   # set SALIERI_ACCESS_PASSWORD_HASH (scripts/install.sh does this for you)
+#   docker compose up -d --build
+#   open http://127.0.0.1:8790
+services:
+  salieri:
+    build: .
+    image: salieri-selfhosted
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      # Host-side publish below is loopback-only: no password needed for desktop use.
+      # LAN access uses docker-compose.lan.yml, which requires the password.
+      SALIERI_EXPOSURE: local
+      SALIERI_ACCESS_PASSWORD_HASH: ${SALIERI_ACCESS_PASSWORD_HASH:-}
+    ports:
+      # Default: this machine only. For home-LAN phone access, change to "8790:8790"
+      # AND set an access password in .env — see docs/install.md, "Phone on home Wi-Fi".
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - salieri-data:/app/var          # sessions, pieces, settings (back this up)
+      - salieri-samples:/app/assets/samples  # downloaded instrument samples
+volumes:
+  salieri-data:
+  salieri-samples:

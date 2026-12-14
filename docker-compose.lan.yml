@@ -1,0 +1,8 @@
+# Home-LAN access override:  docker compose -f docker-compose.yml -f docker-compose.lan.yml up -d
+# Requires SALIERI_ACCESS_PASSWORD_HASH in .env (the app refuses to start without it).
+services:
+  salieri:
+    environment:
+      SALIERI_EXPOSURE: lan
+    ports:
+      - "8790:8790"

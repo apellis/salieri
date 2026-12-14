@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salieri listening lab: speed versus quality</title>
+<style>
+body { margin:0; padding:16px; background:#14151a; color:#e7e6e1; font:15px/1.45 system-ui, sans-serif; max-width:820px; }
+a { color:#d9a85b; }
+.pair { border:1px solid #2c2f39; border-radius:8px; padding:12px; margin:14px 0; background:#1c1e25; }
+.req { color:#c9c8c2; font-style:italic; margin-bottom:10px; }
+.side { border-left:3px solid #2c2f39; padding:4px 0 4px 10px; margin:10px 0; }
+.side h3 { margin:0 0 4px; font-size:15px; color:#d9a85b; }
+.reply { color:#c9c8c2; font-size:14px; margin-bottom:6px; }
+.v { margin:6px 0; }
+.v .t { font-weight:600; font-size:14px; }
+.v .i { color:#9a9ba3; font-size:13px; }
+audio { height:32px; width:100%; max-width:420px; }
+.row { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+button { font:inherit; color:#e7e6e1; background:#1c1e25; border:1px solid #2c2f39; border-radius:6px; padding:4px 10px; cursor:pointer; }
+button.on { border-color:#d9a85b; color:#d9a85b; }
+.ans { color:#9a9ba3; font-size:13px; }
+textarea { width:100%; min-height:50px; font:inherit; color:#e7e6e1; background:#101116; border:1px solid #2c2f39; border-radius:6px; padding:6px; box-sizing:border-box; }
+</style></head>
+<body>
+<a href="./">Back</a>
+<h2 style="font-size:17px">Speed versus quality</h2>
+<p>Three of your requests from today, each answered twice by the same model thinking at two different depths. One way is about three times faster and cheaper than the other. For each request, pick the answer you'd rather have got. The two answers can have different numbers of versions; judge the whole answer.</p>
+<div id="pairs"></div>
+<p><textarea id="notes" placeholder="Anything else (optional)"></textarea></p>
+<button id="save">Save answers</button> <span id="saved" class="ans"></span>
+<script>
+let data, picks = {}, why = {};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+fetch('api/lab/effort').then(r => r.json()).then(d => {
+  data = d;
+  document.getElementById('pairs').innerHTML = d.pairs.map((p, i) => `<div class="pair">
+    <div class="req">“${esc(p.prompt)}”</div>
+    ${['X','Y'].map(k => `<div class="side"><h3>Answer ${k}</h3><div class="reply">${esc(p[k].reply)}</div>
+      ${p[k].versions.map((v, j) => `<div class="v"><div class="t">${'ABC'[j]}. ${esc(v.title)}</div><div class="i">${esc(v.idea)}</div>
+        ${v.audio ? `<audio controls preload="none" src="media/${v.audio}"></audio>` : '<div class="i">(no audio)</div>'}</div>`).join('')}
+    </div>`).join('')}
+    <div class="row">${['X better', 'Y better', 'About the same'].map(c => `<button data-i="${i}" data-c="${c}">${c}</button>`).join('')}</div>
+    <textarea data-why="${i}" placeholder="Why (optional)"></textarea>
+    <div class="row"><button data-reveal="${i}">Reveal</button><span class="ans" id="ans${i}"></span></div></div>`).join('');
+});
+document.addEventListener('play', e => document.querySelectorAll('audio').forEach(a => { if (a !== e.target) a.pause(); }), true);
+document.getElementById('pairs').addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.c) {
+    picks[t.dataset.i] = t.dataset.c;
+    t.closest('.row').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t));
+  }
+  if (t.dataset.reveal !== undefined) {
+    const a = data.pairs[t.dataset.reveal].answer, name = c => c === 'opus-low' ? 'faster (low effort)' : 'slower (medium effort)';
+    document.getElementById('ans' + t.dataset.reveal).textContent = `X was ${name(a.X)}, Y was ${name(a.Y)}.`;
+  }
+});
+document.getElementById('pairs').addEventListener('input', e => { if (e.target.dataset.why !== undefined) why[e.target.dataset.why] = e.target.value; });
+document.getElementById('save').onclick = async () => {
+  const answers = data.pairs.map((p, i) => {
+    const pick = picks[i] || null, side = pick && pick[0] !== 'A' ? pick[0] : null;
+    return {prompt: p.prompt, picked: pick, preferred: side ? p.answer[side] : (pick ? 'same' : null), why: why[i] || ''};
+  });
+  await fetch('api/lab/effort/answers', {method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({answers, notes: document.getElementById('notes').value})});
+  document.getElementById('saved').textContent = 'Saved.';
+};
+</script></body></html>

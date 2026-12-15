@@ -132,7 +132,7 @@
     const heights = Object.fromEntries(parts.map(p => [p.id, partHeight(p, tab)]));
     const group = tab.meter[1] === 8 && tab.meter[0] % 3 === 0 ? 1.5 : 1;  // beam by dotted quarter in 6/8, 9/8...
     const html = [];
-    let first = true;
+    let first = true, barIndex = 0;
     for (const sec of tab.sections) {
       if (sec.heading) html.push(`<div class="tabhead">${esc(sec.heading)}</div>`);
       const rests = Object.fromEntries(parts.map(p => [p.id, restsOfSection(sec, p.id, beats)]));
@@ -150,6 +150,7 @@
         const hasChords = idxs.some(i => sec.bars[i].chords.length) || (times > 1 && idxs.includes(nb - 1));
         const showTempo = first && k === 0;
         if (showTempo) { y += 16; svg.push(text(GUTTER, y - 2, `♩ = ${tab.tempo}`, `fill="${C.mute}" font-size="12"`)); }
+        const systemTop = y;
         y += hasChords ? 18 : 4;
         const total = idxs.reduce((a, i) => a + natural[i], 0);
         const last = k === systems.length - 1;
@@ -256,6 +257,10 @@
           }
           y = bottom + 5 + STEM + 8;
         });
+        // One transparent target per written bar, spanning the chords and all staves in the system.
+        for (const g of geo) {
+          svg.push(`<rect data-bar="${barIndex++}" x="${g.x0.toFixed(1)}" y="${systemTop}" width="${(g.x1 - g.x0).toFixed(1)}" height="${y - systemTop}" rx="4" fill="none" pointer-events="none"/>`);
+        }
         y += 10;
       });
       first = false;

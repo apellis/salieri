@@ -45,7 +45,8 @@ def test_result_playback(tmp_path, enabled):
     """
     exercise = """
     window.onload = async () => {
-      await loadSession('s');
+      // A second load can finish after the first candidate and erase the turn under test.
+      while (!lastSession) await new Promise(resolve => setTimeout(resolve, 10));
       const calls = [];
       const makePlayer = arrivalPlayer;
       let player;

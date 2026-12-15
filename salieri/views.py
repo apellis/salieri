@@ -222,6 +222,28 @@ def tab_data(score: Score, fretted_only: bool = False) -> dict:
     return {"beats": float(bpb), "meter": list(score.meter), "tempo": score.tempo_bpm, "parts": out_parts, "sections": sections}
 
 
+def playback_map(score: Score) -> dict:
+    """Map media seconds to zero-based bars. Tab and notation show runs, the chart shows each section once.
+    Keep one entry per section visit, even for a long repeated section. Match render()'s quarter-note clock.
+    """
+    spb = 60.0 / score.tempo_bpm
+    bpb = score.beats_per_bar
+    chart_start, offset = {}, 0
+    for section in score.sections:
+        chart_start[section.name] = offset
+        offset += -(-section.length // bpb)
+    cursor, written = Fraction(0), 0
+    visits = []
+    for section, start, end, times in _played(score):
+        length = end - start
+        for _ in range(times):
+            visits.append({"start": float(cursor) * spb, "bar": written,
+                           "chart": chart_start[section.name] if section else 0})
+            cursor += length
+        written += -(-length // bpb)
+    return {"barSeconds": float(bpb) * spb, "duration": float(cursor) * spb, "visits": visits}
+
+
 def page_views(score: Score) -> dict:
     """What the page draws: the chord chart (or form line) as text, the drawn tab's note data for fretted parts,
     whether there is standard notation to fetch (parts that are not fretted), and the text grid as data it lays
@@ -230,7 +252,7 @@ def page_views(score: Score) -> dict:
     fretted = any(p.fretted for p in score.parts.values())
     notation = any(not p.fretted for p in score.parts.values())
     return {"chart": head, "layout": layout(score, played=True), "tab": tab_data(score, fretted_only=True) if fretted else None,
-            "notation": notation}
+            "notation": notation, "playback": playback_map(score)}
 
 
 def views(score: Score) -> list[str]:

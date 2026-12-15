@@ -215,6 +215,14 @@ body.nospeed .cand .speed { display:none; }
 .tabview svg { display:block; }
 .notation { background:#fbfaf6; border-radius:8px; padding:6px; margin:8px 0 0; }
 .notation img { display:block; width:100%; height:auto; transition:opacity .25s; }
+.notation .paper { display:block; position:relative; }
+.paper .bar-mark { position:absolute; display:none; pointer-events:none; border-radius:4px;
+  background:rgba(243,170,36,.26); box-shadow:inset 3px 0 #bc7400; }
+.paper img.loaded + .bar-mark.sounding { display:block; }
+.tab rect.sounding { fill:rgba(255,191,77,.15); stroke:var(--acc); stroke-width:1.5; }
+.chart .bars span.sounding, .grid .sounding { background:rgba(255,191,77,.2); color:var(--fg); }
+.chart .bars span.sounding { box-shadow:inset 3px 0 var(--acc); }
+.cand:not(.is-playing) .views .sounding { opacity:.68; }
 .notation img:not(.loaded) { min-height:140px; opacity:0; }
 .notation:has(img:not(.loaded)) { background:linear-gradient(90deg, #f3f1ea 0%, #fbfaf6 50%, #f3f1ea 100%); background-size:200% 100%; animation:shimmer 1.4s linear infinite; }
 .tabhead { color:var(--mute); font-size:13px; font-weight:600; margin:6px 0 2px; }
@@ -384,6 +392,7 @@ body.nospeed .cand .speed { display:none; }
 <script src="commands.js"></script>
 <script src="grid.js"></script>
 <script src="tab.js"></script>
+<script src="playback.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const api = async (path, opts={}) => {
@@ -577,7 +586,7 @@ async function sessionAction(act, row, el) {
 // The chord chart as a lead sheet: the form as section chips, then four bars to a row. Same text as the plain chart.
 function chartHTML(text) {
   const out = [];
-  let rows = [];
+  let rows = [], index = 0;
   const flush = () => { if (rows.length) out.push(`<div class="bars">${rows.join('')}</div>`); rows = []; };
   for (const ln of text.split('\n')) {
     if (ln === 'Chords') continue;
@@ -586,7 +595,7 @@ function chartHTML(text) {
     if (ln.startsWith('|')) {
       for (const cell of ln.split('|').slice(1, -1)) {
         const t = cell.trim();
-        rows.push(`<span class="${t === '%' || t === '-' ? 'same' : ''}">${esc(t)}</span>`);
+        rows.push(`<span data-chart-bar="${index++}" class="${t === '%' || t === '-' ? 'same' : ''}">${esc(t)}</span>`);
       }
       continue;
     }
@@ -621,7 +630,7 @@ function candHTML(c) {
     <button class="ghost showmusic" data-showmusic>Show the music</button>
     <div class="views">
     ${rep.chart ? chartHTML(rep.chart) : ''}
-    ${rep.notation ? `<div class="notation"><img data-notation="${c.id}" loading="lazy" alt="Standard notation"></div>` : ''}
+    ${rep.notation ? `<div class="notation"><span class="paper"><img data-notation="${c.id}" loading="lazy" alt="Standard notation"><i class="bar-mark" aria-hidden="true"></i></span></div>` : ''}
     ${rep.tab ? `<div class="tabview" data-tab="${c.id}"></div>` : ''}
     ${rep.tab || rep.notation ? '' : rep.layout ? `<pre class="grid" data-grid="${c.id}"></pre>` : (rep.views||[]).map(v => `<pre>${esc(v)}</pre>`).join('')}
     </div>
@@ -717,10 +726,12 @@ const EMPTY = `<div class="empty"><h2>What are we writing?</h2>
   <div class="chips">${['A warm piano lullaby in D, 8 bars', 'Fingerstyle guitar intro in DADGAD', 'A funky bass line over Em7 to A7']
     .map(t => `<button type="button" data-suggest="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
 async function loadSession(id) {
+  if (sid && sid !== id) userStop();
   sid = id;
   syncBusy();
   const d = await api('api/sessions/' + id);
   if (sid !== id) return;  // another session was picked while this one loaded
+  scoreMarker.clear();
   lastSession = d;
   showHeader(d);
   // A turn still running here (perhaps started before a switch or a reload): keep watching it and show it running.
@@ -761,7 +772,10 @@ function layoutGrids() {
     if (img.offsetParent === null) continue;  // folded away: engrave it when it is shown
     const w = img.parentElement.clientWidth, pw = w < 700 ? 1000 : w < 1200 ? 1600 : 2400;
     const src = `api/proposals/${img.dataset.notation}/notation.svg?w=${pw}`;
-    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    if (img.getAttribute('src') !== src) {
+      img.classList.remove('loaded');
+      img.setAttribute('src', src);
+    }
   }
   for (const div of document.querySelectorAll('.tabview')) {
     if (div.offsetParent === null) continue;
@@ -769,8 +783,7 @@ function layoutGrids() {
     if (c && c.report.tab) div.innerHTML = renderTab(c.report.tab, Math.max(240, div.clientWidth - 16));
   }
   const pres = [...document.querySelectorAll('pre.grid')].filter(p => p.offsetParent !== null);
-  if (!pres.length) return;
-  if (!charWidth) {
+  if (pres.length && !charWidth) {
     const probe = document.createElement('span'); probe.textContent = '0'.repeat(100);
     pres[0].appendChild(probe); charWidth = probe.getBoundingClientRect().width / 100; probe.remove();
   }
@@ -778,8 +791,9 @@ function layoutGrids() {
     const c = lastSession.proposals[pre.dataset.grid];
     if (!c || !c.report.layout) continue;
     const width = Math.floor((pre.clientWidth - 16) / (charWidth || 7.5)) - 1;
-    pre.textContent = renderGrid(c.report.layout, width);
+    drawGrid(pre, c.report.layout, width);
   }
+  scoreMarker.refresh();
 }
 // Opening a session lands on its latest answer. Notation arrives after the page is drawn and pushes it down, so
 // keep the view at the bottom as images load, until the user scrolls on their own.
@@ -991,6 +1005,7 @@ function endSequence() {
   if (seqResolve) { const r = seqResolve; seqResolve = null; r(); }
 }
 function stopPlayback() {
+  scoreMarker.clear();
   document.querySelectorAll('audio').forEach(a => { if (a !== voiceAudio) { a.pause(); a.loop = false; } });
   endSequence();
 }
@@ -1107,6 +1122,7 @@ $('#log').addEventListener('pointerdown', e => {
 });
 
 // Each candidate's play button, bar and time follow its audio; the bar above the composer shows what is playing.
+const scoreMarker = followScore($('#log'), card => lastSession?.proposals[card.id.slice(5)]?.report?.playback, api);
 function paint(a) {
   const card = a.closest('.cand'); if (!card) return;
   const d = a.duration, t = a.currentTime;

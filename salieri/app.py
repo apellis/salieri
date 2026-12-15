@@ -19,7 +19,7 @@ from salieri import providers
 from salieri import scores
 from salieri.music.midi import to_midi_bytes
 from salieri.music.score import is_lead_sheet, performed, with_piano_comp
-from salieri.notation import notation_svg
+from salieri.notation import measure_boxes, notation_svg
 from salieri.render import encode, render
 from salieri.store import Store
 from salieri.views import page_views, views
@@ -713,7 +713,7 @@ def index():
     return html
 
 
-PAGE_SCRIPTS = ("commands", "grid", "tab")
+PAGE_SCRIPTS = ("commands", "grid", "tab", "playback")
 
 
 @app.get("/{name}.js")
@@ -899,7 +899,7 @@ NOTATION_WIDTHS = (1000, 1600, 2400)  # Verovio page widths the page may ask for
 
 
 @app.get("/api/proposals/{cid}/notation.svg")
-def proposal_notation(cid: str, w: int = 2400):
+def proposal_notation(cid: str, w: int = 2400, boxes: bool = False):
     """Standard notation (piano and other unfretted parts) for one proposal, engraved by Verovio."""
     c = store.proposal(cid)
     if not c:
@@ -911,6 +911,8 @@ def proposal_notation(cid: str, w: int = 2400):
     pages = notation_svg(score, width)
     if not pages:
         raise HTTPException(404)
+    if boxes:
+        return JSONResponse(measure_boxes(pages), headers={"Cache-Control": "private, max-age=300"})
     svg = pages[0] if len(pages) == 1 else _stack_svgs(pages)
     return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=300",
                                                               "Content-Security-Policy": "default-src 'none'; "

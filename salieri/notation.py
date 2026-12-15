@@ -13,6 +13,7 @@ import threading
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
+from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 from salieri.music.instrument_presets import SOUNDFONT_PRESETS
@@ -557,3 +558,46 @@ def notation_svg(score: Score, page_width: int = 2400) -> list[str]:
     if xml is None:
         return []
     return list(_engrave(xml, page_width))
+
+
+def measure_boxes(pages: list[str]) -> list[list[float] | None]:
+    """Staff bounds in fractions of the displayed image, including stacked pages.
+
+    Read only our own Verovio output. Each measure has horizontal staff lines spanning its actual
+    width. Keep a missing box in its slot so it cannot shift the following highlights.
+    """
+    boxes, width, height = [], 0.0, 0.0
+    for page in pages:
+        root = ElementTree.fromstring(page)
+        scale = root.find('.//*[@class="definition-scale"]')
+        margin = root.find('.//*[@class="page-margin"]')
+        if scale is None or margin is None:
+            return []
+        move = re.fullmatch(r"translate\(([-\d.]+),\s*([-\d.]+)\)", margin.get("transform", ""))
+        if not move:
+            return []
+        dx, dy = map(float, move.groups())
+        _, _, w, h = map(float, root.attrib["viewBox"].split())
+        _, _, sw, sh = map(float, scale.attrib["viewBox"].split())
+        # The inner SVG is centred with its aspect ratio preserved inside the rounded page size.
+        k = min(w / sw, h / sh)
+        left = (w - sw * k) / 2 + dx * k
+        top = height + (h - sh * k) / 2 + dy * k
+        for measure in margin.findall('.//*[@class="measure"]'):
+            lines = []
+            for path in measure.findall('./*[@class="staff"]/{*}path'):
+                m = re.fullmatch(r"M(-?\d+) (-?\d+) L(-?\d+) \2", path.get("d", ""))
+                if m:
+                    lines.append(tuple(map(int, m.groups())))
+            if not lines:
+                boxes.append(None)
+                continue
+            xs, ys, ends = zip(*lines)
+            # One staff space of breathing room above and below the outer lines.
+            pad = abs(ys[1] - ys[0]) if len(ys) > 1 else 0
+            boxes.append((left + min(xs) * k, top + (min(ys) - pad) * k,
+                          (max(ends) - min(xs)) * k, (max(ys) - min(ys) + 2 * pad) * k))
+        height += h
+        width = max(width, w)
+    return [[box[0] / width, box[1] / height, box[2] / width, box[3] / height] if box else None
+            for box in boxes]

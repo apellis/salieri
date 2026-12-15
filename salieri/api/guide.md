@@ -73,6 +73,14 @@ tag 1:1 keys G4 1
   every pass. Distinct marks on simultaneous notes affect just those notes. The score prints changes,
   including explicit mf.
   Older imports can contain `vel=1`, `vel=2` or `vel=3` for playback alone. Written dynamics take precedence.
+- For gradual changes use `<section> <bar:beat> <part> hairpin <from> <to> <duration>`.
+  For a swell over a held whole note in 4/4, write `verse 1:1 keys hairpin p mf 1/2` and
+  `verse 1:3 keys hairpin mf p 1/2` on separate lines alongside the note. In JSON put
+  `{"at":"1:1","part":"keys","from":"p","to":"mf","dur":"1/2"}` in that section's `hairpins` list.
+  The endpoints supply the printed levels. A hairpin affects the whole part, even between attacks.
+  Keep it within one section, split longer changes at section boundaries and match touching levels.
+  Do not overlap hairpins in one part or add conflicting dynamics. The target holds until the next
+  change. Each repeat plays the same hairpin again.
 - A fretted-instrument note sounds for its written duration. `let_ring` lets it ring on: an open string until it is
   struck again, a fretted note until it is struck again or the next chord symbol (where the hand moves).
 - Form: section ids in order; `|: ... :|` repeats (twice by default, `:|x3` for three times); `[1 ...] [2 ...]`

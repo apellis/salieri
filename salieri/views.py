@@ -116,6 +116,10 @@ def layout(score: Score, played: bool = False) -> dict:
     spans = _played(score) if played else [(*sp, 1) for sp in _spans(score)]
     for sec, start, end, times in spans:
         marks = dynamic_marks([n for n in score.notes if start <= n.t < end])
+        for h in score.hairpins:
+            if start <= h.t < end:
+                symbol = "<" if h.direction == "crescendo" else ">"
+                marks[h.part, h.t] = [f"{h.opening}{symbol}{h.target}"]
         marked_parts = {pid for pid, _ in marks}
         rows_of = {p.id: _part_rows(score, p, start, end) for p in parts}
         nbars = max(1, int(-(-(end - start) // bpb)))
@@ -123,7 +127,8 @@ def layout(score: Score, played: bool = False) -> dict:
         for b in range(nbars):
             t0, t1 = start + b * bpb, min(start + (b + 1) * bpb, end)
             onsets = sorted({n.t for n in score.notes if t0 <= n.t < t1}
-                            | {d.t for d in score.damps if t0 <= d.t < t1})
+                            | {d.t for d in score.damps if t0 <= d.t < t1}
+                            | {t for _, t in marks if t0 <= t < t1})
             top = ""
             rows = {p.id: [""] * rows_of[p.id][1] for p in parts}
             dynamics = {pid: "" for pid in marked_parts}
@@ -218,7 +223,8 @@ def tab_data(score: Score, fretted_only: bool = False) -> dict:
                   "strings": [x.name for x in reversed(p.tuning)] if p.fretted else []} for p in parts]
     sections = []
     for sec, start, end, times in _played(score):
-        marks = dynamic_marks([n for n in score.notes if start <= n.t < end])
+        pins = [h for h in score.hairpins if start <= h.t < end]
+        marks = dynamic_marks([n for n in score.notes if start <= n.t < end], pins)
         nbars = max(1, int(-(-(end - start) // bpb)))
         bars = []
         for b in range(nbars):
@@ -231,9 +237,19 @@ def tab_data(score: Score, fretted_only: bool = False) -> dict:
                 damps = [{"o": float(d.t - t0), "s": d.string} for d in score.damps if d.part == p.id and t0 <= d.t < t1]
                 bar["parts"][p.id] = {"notes": notes, "damps": damps}
                 labels = [[float(t - t0), "/".join(values)] for (pid, t), values in marks.items()
-                          if pid == p.id and t0 <= t < t1]
+                          if pid == p.id and (t0 <= t < t1 or t == t1 == end)]
                 if labels:
                     bar["parts"][p.id]["dynamics"] = labels
+                for h in pins:
+                    if h.part != p.id or h.end <= t0 or h.t >= t1:
+                        continue
+                    # Clip at bar lines, keeping the aperture continuous through system breaks.
+                    left, right = max(t0, h.t), min(t1, h.end)
+                    a, b = (float((t - h.t) / (h.end - h.t)) for t in (left, right))
+                    if h.direction == "diminuendo":
+                        a, b = 1 - a, 1 - b
+                    bar["parts"][p.id].setdefault("hairpins", []).append(
+                        [float(left - t0), float(right - t0), a, b])
             bars.append(bar)
         sections.append({"heading": _heading(sec, score, times), "times": times, "bars": bars})
     return {"beats": float(bpb), "meter": list(score.meter), "tempo": score.tempo_bpm, "parts": out_parts, "sections": sections}

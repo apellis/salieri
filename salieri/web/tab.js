@@ -18,7 +18,11 @@
   // onsets of a bar across every part (and chord changes, and where rests start), so all parts share x positions
   function onsets(bar, restStarts = []) {
     const set = new Set([...bar.chords.map(c => c[0]), ...restStarts]);
-    for (const p of Object.values(bar.parts)) { p.notes.forEach(n => set.add(n.o)); p.damps.forEach(d => set.add(d.o)); }
+    for (const p of Object.values(bar.parts)) {
+      p.notes.forEach(n => set.add(n.o));
+      p.damps.forEach(d => set.add(d.o));
+      for (const [o] of p.dynamics || []) set.add(o);
+    }
     return [...set].sort((a, b) => a - b);
   }
 
@@ -258,6 +262,16 @@
           y = bottom + 5 + STEM + 8;
           const dynamics = geo.flatMap(g => (sec.bars[g.i].parts[p.id].dynamics || [])
             .map(([o, mark]) => [g.at(o), mark]));
+          const pins = geo.flatMap(g => (sec.bars[g.i].parts[p.id].hairpins || [])
+            .map(([left, right, a, b]) => [left === 0 && a > 0 && a < 1 ? g.x0 : g.at(left),
+              right === beats && b > 0 && b < 1 ? g.x1 : g.at(right), a, b]));
+          if (pins.length) {
+            for (const [x0, x1, a, b] of pins) {
+              svg.push('<g class="hairpin">' + line(x0, y + 5 - 5*a, x1, y + 5 - 5*b, C.text)
+                + line(x0, y + 5 + 5*a, x1, y + 5 + 5*b, C.text) + '</g>');
+            }
+            y += 12;
+          }
           if (dynamics.length) {
             for (const [x, mark] of dynamics)
               svg.push(text(x, y + 10, mark, `class="dynamic" fill="${C.text}" font-family="serif" font-size="16" font-weight="bold" font-style="italic" text-anchor="middle"`));

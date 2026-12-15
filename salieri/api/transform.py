@@ -128,7 +128,7 @@ def apply(doc: dict, op: str, *, interval: str | None = None, semitones: int | N
             raise TransformError("insert_bars needs count of at least 1")
         if at_bar is None or not 1 <= at_bar <= s["bars"] + 1:
             raise TransformError(f"insert_bars needs at_bar from 1 to {s['bars'] + 1} (bars go in before it)")
-        for ev in s.get("notes", []) + s.get("chords", []):
+        for ev in s.get("notes", []) + s.get("chords", []) + s.get("hairpins", []):
             bar, beat = parse_at(ev["at"])
             if bar >= at_bar:
                 ev["at"] = fmt_at(bar + count, beat)
@@ -144,7 +144,7 @@ def apply(doc: dict, op: str, *, interval: str | None = None, semitones: int | N
         unit = Fraction(4, int(doc["meter"].split("/")[1]))
         cut0 = Fraction((from_bar - 1) * beats)
         cut1 = Fraction((from_bar - 1 + count) * beats)
-        for key in ("notes", "chords"):
+        for key in ("notes", "chords", "hairpins"):
             kept = []
             for ev in s.get(key, []):
                 bar, beat = parse_at(ev["at"])
@@ -153,7 +153,7 @@ def apply(doc: dict, op: str, *, interval: str | None = None, semitones: int | N
                     continue
                 if pos >= cut1:
                     pos -= cut1 - cut0
-                elif key == "notes":
+                elif key in ("notes", "hairpins"):
                     end = pos + parse_frac(ev["dur"]) * 4 / unit
                     if end > cut0:  # a note sounding into the deleted bars stops where they began
                         ev["dur"] = _fmt((cut0 - pos) * unit / 4)
@@ -171,7 +171,7 @@ def apply(doc: dict, op: str, *, interval: str | None = None, semitones: int | N
         beats = _beats(doc)
         lo, hi = from_bar or 1, to_bar or s["bars"]
         chosen = set(parts) if parts else None
-        for key in ("notes", "chords"):
+        for key in ("notes", "chords", "hairpins"):
             if key == "chords" and chosen is not None:
                 continue
             for ev in s.get(key, []):

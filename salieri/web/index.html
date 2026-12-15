@@ -419,7 +419,7 @@ const $ = s => document.querySelector(s);
 const api = async (path, opts={}) => {
   const r = await fetch(path, {headers:{'content-type':'application/json'}, ...opts,
     body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body});
-  if (!r.ok) { const e = new Error(path + ' ' + r.status); try { e.detail = (await r.json()).detail; } catch {} throw e; }
+  if (!r.ok) { const e = new Error(path + ' ' + r.status); e.status = r.status; try { e.detail = (await r.json()).detail; } catch {} throw e; }
   return r.json();
 };
 const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -588,7 +588,7 @@ async function commitDelete(id) {
   clearTimeout(SV.gone.get(id)); SV.gone.delete(id);
   try { await fetch('api/sessions/' + id, {method: 'DELETE', keepalive: true, headers: {'content-type': 'application/json'}}); }
   finally {
-    if (id === sid) { const s = await api('api/sessions/current'); await loadSession(s.id); } else loadSessions();
+    if (id === sid) await defaultSession(); else loadSessions();
   }
 }
 addEventListener('pagehide', () => { for (const id of [...SV.gone.keys()]) commitDelete(id); });
@@ -784,7 +784,16 @@ const EMPTY = `<div class="empty"><h2>What are we writing?</h2>
   <div>Describe a piece, a feel, or a part you're stuck on. You'll hear a few versions within seconds.</div>
   <div class="chips">${['A warm piano lullaby in D, 8 bars', 'Fingerstyle guitar intro in DADGAD', 'A funky bass line over Em7 to A7']
     .map(t => `<button type="button" data-suggest="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
-async function loadSession(id) {
+// A refresh keeps this history entry. A fresh visit still uses the server's idle timeout.
+function rememberSession(id) {
+  try { history.replaceState({...history.state, salieriSession: id}, ''); } catch {} // some WebViews deny storage
+}
+async function defaultSession() {
+  const request = ++sessionRequest;
+  const s = await api('api/sessions/current');
+  if (request === sessionRequest) await loadSession(s.id);
+}
+async function loadSession(id, restoring = false) {
   const request = ++sessionRequest;
   if (sid && sid !== id) {
     userStop();
@@ -794,8 +803,18 @@ async function loadSession(id) {
   }
   sid = id;
   syncBusy();
-  const d = await api('api/sessions/' + id);
+  let d;
+  try { d = await api('api/sessions/' + id); }
+  catch (e) {
+    if (request !== sessionRequest) return;
+    if (!restoring || e.status !== 404) throw e;
+  }
   if (sid !== id || request !== sessionRequest) return;
+  if (restoring && (!d || d.session.archived != null || d.session.id !== id)) {
+    rememberSession(null);
+    return defaultSession();
+  }
+  rememberSession(id);
   scoreMarker.clear();
   lastSession = d;
   showHeader(d);
@@ -1339,7 +1358,13 @@ $('#sessions').addEventListener('drop', async e => {
 });
 let searchTimer = null;
 $('#search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadSessions, 150); });
-$('#newbtn').onclick = async () => { showPanel(null); const s = await api('api/sessions', {method:'POST'}); await loadSession(s.id); closeSide(); $('#input').focus(); };
+$('#newbtn').onclick = async () => {
+  showPanel(null);
+  const request = ++sessionRequest;
+  const s = await api('api/sessions', {method:'POST'});
+  if (request !== sessionRequest) return;
+  await loadSession(s.id); closeSide(); $('#input').focus();
+};
 // Rename in place: double-click edits the name as text (Enter saves, Escape cancels, clicking away saves).
 // A single click or a drag only selects text, like any other text on the page.
 $('#piecename').ondblclick = async () => {
@@ -1800,7 +1825,9 @@ document.addEventListener('keydown', e => {
   }
 });
 
-(async () => { const s = await api('api/sessions/current'); loadSession(s.id); })();
+const resumeId = history.state?.salieriSession;
+if (typeof resumeId === 'string' && /^s_[a-zA-Z0-9_-]+$/.test(resumeId)) loadSession(resumeId, true);
+else defaultSession();
 </script>
 </body>
 </html>

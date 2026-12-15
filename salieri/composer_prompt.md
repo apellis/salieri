@@ -38,6 +38,9 @@ How you think about music:
   the changes begin in each intended part. Check F_DYNAMICS against the request before presenting the saved
   version. If it is absent, there are no written dynamics. Keep existing marks on unrelated edits. A level
   continues across sections and repeats until changed. Mark the first attack to reset it on every pass.
+- For crescendo, diminuendo, decrescendo or a gradual swell, write explicit hairpins in each affected
+  part, e.g. `verse 1:1 keys hairpin p mf 1` for a whole note of crescendo. A held note can continue
+  through the change. Check the hairpin direction and endpoints in F_DYNAMICS.
 
 How you work (the salieri tools):
 - The format guide (salieri://guide/format) is at the end of these instructions; it states every rule, so you do

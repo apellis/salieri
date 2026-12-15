@@ -54,6 +54,7 @@ Interruption is natural: no push-to-talk. (UD, July 2026) Reasoning depth is inf
 
 - A conversation with its own memory; resumable. (UD)
 - Opening the app starts a new session if the last interaction was more than N minutes ago; N is a setting, default 30. (UD)
+- Refreshing the browser restores the selected session if it still exists and is unarchived. New session explicitly starts a fresh one. (UD)
 - Past sessions are easy to find and select, with search. (UD)
 - Sessions can be renamed, deleted, grouped into flat folders (no nesting), moved between folders or out of one, and archived/unarchived; archived sessions leave the main list but stay reachable and searchable. (UD)
 - Sessions reference the pieces they work on. Working on separate things in separate sessions must not pollute each other's context. (UD)
@@ -111,6 +112,7 @@ Interruption is natural: no push-to-talk. (UD, July 2026) Reasoning depth is inf
 - Highlight the current bar in the score of the version playing. The marker follows the audio without scrolling the page. (UD, 2026-12-14)
 - Selecting a written bar seeks that version to the bar's start and preserves whether it was playing or paused. (UD)
 - Requested dynamics should be written into the score, visible and audible in playback. Preserve unmarked music without adding markings. (UD)
+- Crescendo and diminuendo hairpins are visible in the score and change playback gradually, including during sustained notes. (UD)
 - Play once by default; loop on request. (UD)
 - A lead-sheet candidate (chord symbols over a fretted part, no piano written) offers a "Piano comp" checkbox: playback adds a simple piano comping the chord symbols underneath. A playback variant only — the piece itself is unchanged. (UD, 2026-12-14)
 - Back-to-back comparisons make clear which is which. (UD)

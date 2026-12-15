@@ -355,10 +355,27 @@ def musicxml(score: Score, all_parts: bool = False) -> str | None:
     directions = {}
     repeats: dict[int, int] = {}  # measure index -> times, on the first and last measure of a repeated run
     for sec, a, b, times in spans:
-        for (pid, t), marks in dynamic_marks([n for n in notes_all if a <= n.t < b]).items():
-            directions.setdefault(pid, []).append((_q(t), marks))
         nb = max(1, int(-(-(b - a) // bpb)))
         first = len(measures)
+        origin = sec.start if sec else a
+        end = origin + (b - a)
+        pins = [h for h in score.hairpins if origin <= h.t < end]
+
+        def direction(pid, t, order, element):
+            # Anchor a section-end stop to its last measure, before a possible backward repeat.
+            bar = min(int((t - origin) // bpb), nb - 1)
+            offset = _q(a + t - origin) - _q(a + bar * bpb)
+            directions.setdefault((pid, first + bar), []).append((offset, order, element))
+
+        marks = dynamic_marks([n for n in score.notes if origin <= n.t < end], pins)
+        for (pid, t), levels in marks.items():
+            # Otherwise Verovio places the endpoint glyph directly on the final barline.
+            align = ' halign="right"' if t == end else ''
+            for level in levels:
+                direction(pid, t, 1, f'<dynamics{align}><{level}/></dynamics>')
+        for h in pins:
+            direction(h.part, h.t, 2, f'<wedge type="{h.direction}"/>')
+            direction(h.part, h.end, 0, '<wedge type="stop"/>')
         for i in range(nb):
             m0, m1 = _q(a + i * bpb), min(_q(a + (i + 1) * bpb), _q(b))
             label = None
@@ -451,12 +468,10 @@ def musicxml(score: Score, all_parts: bool = False) -> str | None:
                            f"</direction-type></direction>")
             if pi == 0:
                 xml += [_harmony(c, t - m0) for t, c in chords if m0 <= t < m1]
-            for t, marks in directions.get(part.id, []):
-                if m0 <= t < m1:
-                    staff = "<staff>1</staff>" if grand else ""
-                    for mark in marks:  # dynamic_marks admits only the fixed MusicXML vocabulary
-                        xml.append(f'<direction placement="below"><direction-type><dynamics><{mark}/></dynamics>'
-                                   f'</direction-type><offset>{t - m0}</offset>{staff}</direction>')
+            for offset, _, element in sorted(directions.get((part.id, mi), [])):
+                staff = "<staff>1</staff>" if grand else ""
+                xml.append(f'<direction placement="below"><direction-type>{element}</direction-type>'
+                           f'<offset>{offset}</offset>{staff}</direction>')
             for si, voices in enumerate(staves):
                 staff = si + 1 if grand else None
                 base = 4 * si  # voices 1-4 on the upper staff, 5-8 on the lower

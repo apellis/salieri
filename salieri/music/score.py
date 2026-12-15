@@ -9,9 +9,9 @@ string/fret) and returns two kinds of findings:
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
-from itertools import groupby
 from typing import Any
 
 from .instrument_presets import MIDI_PITCH_RANGE, SOUNDFONT_PRESETS
@@ -104,6 +104,21 @@ class Section:
     label: str | None = None
 
 
+@dataclass(frozen=True)
+class Hairpin:
+    """Part-wide change between two written levels, in quarter-note beats."""
+    part: str
+    t: Fraction
+    end: Fraction
+    opening: str
+    target: str
+
+    @property
+    def direction(self) -> str:
+        levels = list(DYNAMICS)
+        return "crescendo" if levels.index(self.opening) < levels.index(self.target) else "diminuendo"
+
+
 @dataclass
 class Score:
     tempo_bpm: float
@@ -116,6 +131,7 @@ class Score:
     sections: list[Section] = field(default_factory=list)
     form: list[str] = field(default_factory=list)
     length: Fraction | None = None  # explicit length (sections, or a performed form); else last note end
+    hairpins: list[Hairpin] = field(default_factory=list)
 
     @property
     def beats_per_bar(self) -> Fraction:
@@ -135,39 +151,89 @@ class Score:
         return None
 
 
-def resolve_dynamics(score: Score) -> None:
-    """Follow each part through the given timeline, across bar lines, rests and section boundaries.
+def hairpin_errors(score: Score) -> list[str]:
+    """Check one section at a time. Two successive sections may reset at their shared barline."""
+    if not score.hairpins:
+        return []
+    errors = []
+    by_part = {}
+    for h in sorted(score.hairpins, key=lambda h: h.t):
+        pins = by_part.setdefault(h.part, [])
+        if pins:
+            prev = pins[-1]
+            if prev.end > h.t or (prev.end == h.t and prev.target != h.opening
+                                  and score.section_at(prev.t) == score.section_at(h.t)):
+                errors.append(f"{h.part}: overlapping hairpins or conflicting levels at beat {h.t}")
+        pins.append(h)
+    for n in score.notes:
+        if not n.dyn or n.part not in by_part:
+            continue
+        pins = by_part[n.part]
+        i = bisect_right(pins, n.t, key=lambda h: h.t) - 1
+        if i < 0 or n.t > pins[i].end:
+            continue
+        h = pins[i]
+        if n.t == h.end and score.section_at(h.t) != score.section_at(n.t):
+            continue
+        if not (n.t == h.t and n.dyn == h.opening or n.t == h.end and n.dyn == h.target):
+            errors.append(f"{n.part}: written {n.dyn} at beat {n.t} conflicts with a hairpin")
+    return errors
 
-    Resolve again on the performed copies since repeats can enter at a different level. Distinct
-    simultaneous marks stay note-specific: there is no single new level to carry forward.
-    """
-    if not any(n.sounding_dyn for n in score.notes):
-        return
-    active = {}
-    for _, onset in groupby(score.notes, key=lambda n: n.t):
-        by_part = {}
-        for note in onset:
-            by_part.setdefault(note.part, []).append(note)
-        for pid, chord in by_part.items():
-            marks = {n.dyn for n in chord if n.dyn}
-            if len(marks) == 1:
-                active[pid] = next(iter(marks))
-            for n in chord:
-                if not n.dyn:
-                    n.inherited_dyn = active.get(pid)
 
-
-def dynamic_marks(notes: list[Note]) -> dict[tuple[str, Fraction], list[str]]:
-    """One label per change per part, for a single written section. Collapse chord duplicates."""
+def _written_levels(notes: list[Note]) -> dict[tuple[str, Fraction], list[str]]:
     marks = {}
     for n in notes:
         if n.dyn in DYNAMICS:
             group = marks.setdefault((n.part, n.t), [])
             if n.dyn not in group:
                 group.append(n.dyn)
+    return marks
+
+
+def dynamic_controls(score: Score) -> dict[str, list[tuple[Fraction, str, bool]]]:
+    """Part-wide (time, level, ramp from previous point) in playback order."""
+    controls = {}
+    # Stable sorting puts the old target before any new level at a repeat boundary.
+    for h in score.hairpins:
+        controls.setdefault(h.part, []).append((h.end, h.target, True))
+    for h in score.hairpins:
+        controls[h.part].append((h.t, h.opening, False))
+    for (part, t), levels in _written_levels(score.notes).items():
+        if len(levels) == 1:  # distinct simultaneous marks are note-specific
+            controls.setdefault(part, []).append((t, levels[0], False))
+    for points in controls.values():
+        points.sort(key=lambda point: point[0])
+    return controls
+
+
+def hairpin_controls(score: Score) -> dict[str, list[tuple[Fraction, str, bool]]]:
+    """Only automate parts that need a continuous curve. Others keep their per-note rendering."""
+    if not score.hairpins:
+        return {}
+    controls = dynamic_controls(score)
+    return {pid: controls[pid] for pid in {h.part for h in score.hairpins}}
+
+
+def resolve_dynamics(score: Score) -> None:
+    """Resolve again on performed copies: repeats may enter at a different level."""
+    controls = dynamic_controls(score)
+    for n in score.notes:
+        points = controls.get(n.part, ())
+        i = bisect_right(points, n.t, key=lambda point: point[0]) - 1
+        n.inherited_dyn = points[i][1] if i >= 0 else None
+
+
+def dynamic_marks(notes: list[Note], hairpins=()) -> dict[tuple[str, Fraction], list[str]]:
+    """One label per change per part, including both endpoints even across a held note."""
+    marks = _written_levels(notes)
+    endpoints = {}
+    for h in hairpins:
+        endpoints[h.part, h.t] = [h.opening]
+        endpoints[h.part, h.end] = [h.target]
+    marks.update(endpoints)
     changes, previous = {}, {}
-    for (pid, t), values in marks.items():
-        if values != previous.get(pid):
+    for (pid, t), values in sorted(marks.items(), key=lambda item: item[0][1]):
+        if (pid, t) in endpoints or values != previous.get(pid):
             changes[pid, t] = values
         previous[pid] = values
     return changes
@@ -441,6 +507,23 @@ def canonicalize(raw: dict) -> tuple[Score | None, Report]:
 
     score = Score(tempo, (mn, md), parts, sorted(notes, key=lambda n: (n.t, n.strum_order)), damps, chords, raw,
                   sections, form if sections else [], cursor if sections else None)
+    pins = raw.get("hairpins", [])
+    if not isinstance(pins, list):
+        rep.errors.append("hairpins must be a list")
+        pins = []
+    for pin in pins:
+        try:
+            sec = by_name[pin["sec"]] if sections else None
+            start, duration = frac(pin["t"]), frac(pin["d"])
+            pid, opening, target = pin["part"], pin["from"], pin["to"]
+            if (pid not in parts or opening not in DYNAMICS or target not in DYNAMICS or opening == target
+                    or start < 0 or duration <= 0 or start + duration > (sec.length if sec else score.length_beats)):
+                raise ValueError
+            start += sec.start if sec else 0
+            score.hairpins.append(Hairpin(pid, start, start + duration, opening, target))
+        except (KeyError, ValueError, TypeError, ZeroDivisionError):
+            rep.errors.append("hairpin needs a known part, two different dynamics and a positive span inside the section")
+    rep.errors.extend(hairpin_errors(score))
     resolve_dynamics(score)
     bars = score.length_beats / score.beats_per_bar
     if sections:
@@ -472,6 +555,7 @@ def performed(score: Score) -> Score:
     notes: list[Note] = []
     damps: list[Damp] = []
     chords: list[tuple[Fraction, str]] = []
+    pins = []
     cursor = Fraction(0)
     for name in score.form:
         s = by_name[name]
@@ -480,9 +564,10 @@ def performed(score: Score) -> Score:
         notes += [replace(n, t=n.t + shift) for n in score.notes if inside(n.t)]
         damps += [replace(d, t=d.t + shift) for d in score.damps if inside(d.t)]
         chords += [(t + shift, c) for t, c in score.chords if inside(t)]
+        pins += [replace(h, t=h.t + shift, end=h.end + shift) for h in score.hairpins if inside(h.t)]
         cursor += s.length
     heard = Score(score.tempo_bpm, score.meter, score.parts, sorted(notes, key=lambda n: (n.t, n.strum_order)),
-                  damps, chords, score.raw, length=cursor)
+                  damps, chords, score.raw, length=cursor, hairpins=pins)
     resolve_dynamics(heard)
     return heard
 
@@ -528,7 +613,7 @@ def with_piano_comp(score: Score) -> Score:
                 notes.append(Note(part.id, t, d, Pitch.from_midi(m), vel=1))
             t += bar
     return Score(score.tempo_bpm, score.meter, parts, sorted(notes, key=lambda n: (n.t, n.strum_order)),
-                 score.damps, score.chords, score.raw, length=score.length)
+                 score.damps, score.chords, score.raw, length=score.length, hairpins=score.hairpins)
 
 
 def runs(score: Score) -> list[tuple[Section, int]]:

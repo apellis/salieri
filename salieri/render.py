@@ -16,6 +16,7 @@ import pathlib
 import re
 import subprocess
 import shutil
+from dataclasses import replace
 
 import numpy as np
 import soundfile as sf
@@ -24,7 +25,7 @@ import soxr
 from salieri import soundfont
 from salieri.music.instrument_presets import SOUNDFONT_PRESETS
 from salieri.music.pitch import Pitch
-from salieri.music.score import Note, Score
+from salieri.music.score import Note, Score, hairpin_controls
 
 SR = 48000
 # Sample layers change timbre, but some instruments have only one. Scale the attack and its tail
@@ -370,6 +371,24 @@ def render_budget_problem(score: Score, tail_s: float = 3.0) -> str | None:
     return None
 
 
+def _apply_expression(bus, points, spb):
+    """Ride the part's gain in dB, including held notes, before reverb and mastering."""
+    start, gain = 0, 1.0
+    for t, level, ramp in points:
+        end = min(len(bus), round(float(t) * spb * SR))
+        target = _DYNAMIC_GAIN[level]
+        if ramp and end > start:
+            # Bound scratch space even for a very long crescendo.
+            for i in range(start, end, SR):
+                j = min(i + SR, end)
+                fraction = (np.arange(i, j) - start) / (end - start)
+                bus[i:j] *= (gain * (target / gain) ** fraction)[:, None]
+        else:
+            bus[start:end] *= gain
+        start, gain = end, target
+    bus[start:] *= gain
+
+
 def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
     """The score as stereo audio (frames x 2) at SR: each part on its own bus, placed in the stereo field, all
     sharing one room."""
@@ -379,6 +398,7 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
     end_s = float(score.length_beats) * spb + tail_s
     total = int(end_s * SR) + SR
     buses = {pid: np.zeros((total, 2), dtype=np.float32) for pid in score.parts}
+    controls = hairpin_controls(score)
     sampled_parts = {pid: [] for pid, part in score.parts.items() if part.instrument in SOUNDFONT_PRESETS}
     rng = np.random.default_rng(7)
     rr: dict[tuple[str, int], int] = {}
@@ -406,6 +426,10 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
         bus[i0:j1] += seg[: j1 - i0] if seg.ndim == 2 else seg[: j1 - i0, None]
 
     for n in score.notes:
+        # One continuous envelope for the whole part. A second per-attack gain or sample
+        # layer change would double the marking and introduce steps inside the ramp.
+        if n.part in controls and n.sounding_dyn and n.sounding_dyn == n.inherited_dyn:
+            n = replace(n, dyn=None, inherited_dyn=None, vel=2)
         if n.part in sampled_parts:
             sampled_parts[n.part].append(n)
             continue
@@ -471,6 +495,9 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
                                ((SOUNDFONT_PRESETS[score.parts[pid].instrument].program, notes, buses[pid])
                                 for pid, notes in sampled_parts.items() if notes), SR, spb)
 
+    for pid, points in controls.items():
+        _apply_expression(buses[pid], points, spb)
+
     dry = np.zeros((total, 2), dtype=np.float32)
     send = np.zeros(total, dtype=np.float32)
     _balance(score, buses)
@@ -499,7 +526,7 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
     # Ride the master less aggressively when the score calls for contrasting levels.
     levels = {n.sounding_dyn for n in score.notes if n.sounding_dyn}
     out = _highpass(out)
-    out = _level(out, ratio=1.35) if len(levels) > 1 else _level(out)
+    out = _level(out, ratio=1.35) if controls or len(levels) > 1 else _level(out)
     if len(out):
         level = np.max(np.abs(out), axis=1)
         active = out[level > 0.02 * float(level.max())] if level.max() > 0 else out

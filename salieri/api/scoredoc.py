@@ -27,7 +27,8 @@ from salieri.music.pitch import (
     chord_tone_names,
     resolve_tuning,
 )
-from salieri.music.score import DYNAMICS, Note, Part, Score, Section, dynamic_marks, resolve_dynamics
+from salieri.music.score import (DYNAMICS, Hairpin, Note, Part, Score, Section, dynamic_marks,
+                                 hairpin_errors, resolve_dynamics)
 
 FORMAT = "salieri-score/0.1"
 TEXT_HEADER = "salieri-score 0.1"
@@ -38,7 +39,7 @@ FLAGS = ("let_ring", "palm_mute", "hammer", "pull", "harmonic", "vibrato", "acce
 VALUED = {"slide": ("up", "down", "in", "out"), "strum": ("down", "up"), "bend": None}
 DOC_KEYS = {"format", "title", "tempo", "meter", "key", "parts", "sections", "form"}
 PART_KEYS = {"id", "instrument", "tuning", "capo", "name"}
-SECTION_KEYS = {"id", "name", "bars", "tempo", "meter", "swing", "chords", "notes"}
+SECTION_KEYS = {"id", "name", "bars", "tempo", "meter", "swing", "chords", "notes", "hairpins"}
 NOTE_KEYS = {"at", "part", "string", "fret", "pitch", "dur", "dyn", "vel", *FLAGS, *VALUED}
 CHORD_KEYS = {"at", "symbol"}
 LIMITS = {"sections": 64, "bars": 2000, "notes": 50000, "text_bytes": 2_000_000}
@@ -380,6 +381,7 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
     if len(raw_secs) > LIMITS["sections"]:
         f.append(Finding("INV_LIMITS", f"{len(raw_secs)} sections; at most {LIMITS['sections']}"))
     sections: list[Section] = []
+    hairpins: list[Hairpin] = []
     out_secs: list[dict] = []
     notes: list[Note] = []
     chords: list[tuple[Fraction, str]] = []
@@ -454,6 +456,39 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
                                  hint=f"Bars run 1 to {bars}; beats run from 1 up to but not including {meter[0] + 1}."))
                 return None
             return bar, beat, cursor + (bar - 1) * bar_q + (beat - 1) * unit
+
+        # Independent of note attacks: a single held note can contain a whole swell.
+        pins = s.get("hairpins", [])
+        if not isinstance(pins, list):
+            f.append(Finding("INV_PARSE", f"section {sid!r}: hairpins must be a list"))
+            pins = []
+        for pin in pins:
+            if not isinstance(pin, dict) or set(pin) != {"at", "part", "from", "to", "dur"}:
+                f.append(Finding("INV_PARSE", f"section {sid!r}: a hairpin takes at, part, from, to, dur"))
+                continue
+            pos = position(pin["at"], "hairpin")
+            if pos is None:
+                continue
+            bar, beat, t = pos
+            pid, opening, target = pin["part"], pin["from"], pin["to"]
+            if not isinstance(pid, str) or pid not in parts:
+                f.append(Finding("INV_REFS", "unknown hairpin part", at=where(bar, beat)))
+                continue
+            if opening == target or not all(isinstance(x, str) and x in DYNAMICS for x in (opening, target)):
+                f.append(Finding("INV_PARSE", "a hairpin needs two different dynamics", at=where(bar, beat, pid)))
+                continue
+            try:
+                dur = parse_frac(pin["dur"])
+                if dur <= 0 or t + dur * 4 > sec_end:
+                    raise ValueError
+            except (ValueError, ZeroDivisionError):
+                f.append(Finding("INV_DURATION", "hairpin must have positive duration within its section",
+                                 at=where(bar, beat, pid)))
+                continue
+            hairpins.append(Hairpin(pid, t, t + dur * 4, opening, target))
+            rec.setdefault("hairpins", []).append(dict(pin, at=fmt_at(bar, beat), dur=fmt_frac(dur)))
+        if "hairpins" in rec:
+            rec["hairpins"].sort(key=lambda h: (parse_at(h["at"]), h["part"]))
 
         # chords
         out_chords = []
@@ -716,7 +751,8 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
     if not parts or not sections:
         return out_doc, None, f + facts
     score = Score(float(tempo), meter, parts, sorted(notes, key=lambda n: (n.t, n.strum_order)), [], sorted(chords),
-                  {}, sections, played, cursor)
+                  {}, sections, played, cursor, hairpins)
+    f.extend(Finding("INV_POSITION", problem) for problem in hairpin_errors(score))
     resolve_dynamics(score)
     facts = _facts(score, unrendered) + facts
     return out_doc, score, f + facts
@@ -760,13 +796,22 @@ def _facts(score: Score, unrendered: dict[str, int]) -> list[Finding]:
     out.append(Finding("F_LENGTH", f"{fmt_frac(written)} bars written; the form plays {fmt_frac(played / bpb)} bars "
                                    f"({' '.join(score.form)}), {secs:.0f} s at {score.tempo_bpm:g} BPM"))
     marked = [n for n in score.notes if n.dyn]
-    if marked:
+    if marked or score.hairpins:
         labels = []
         for s in score.sections:
-            changes = dynamic_marks([n for n in marked if s.start <= n.t < s.start + s.length])
+            pins = [h for h in score.hairpins if s.start <= h.t < s.start + s.length]
+            changes = dynamic_marks([n for n in marked if s.start <= n.t < s.start + s.length], pins)
+            starts = {(h.part, h.t): h for h in pins}
+            ends = {(h.part, h.end) for h in pins}
             for (pid, t), values in changes.items():
+                if h := starts.get((pid, t)):
+                    label = f"{h.direction} {h.opening} to {h.target} over {fmt_frac((h.end - h.t) / 4)}"
+                elif (pid, t) in ends:
+                    continue  # included in the hairpin description
+                else:
+                    label = "/".join(values)
                 at = _locate(score, t)
-                labels.append(f"{s.name} {at['bar']}:{at['beat']} {pid} {'/'.join(values)}")
+                labels.append(f"{s.name} {at['bar']}:{at['beat']} {pid} {label}")
                 if len(labels) > 12:
                     break
             if len(labels) > 12:
@@ -912,6 +957,9 @@ def to_text(doc: dict) -> str:
                 bits.append(f"{k}={s[k]}")
         lines.append(" ".join(bits))
         events = [(parse_at(c["at"]), 0, f"{s['id']} {c['at']} chord {c['symbol']}") for c in s.get("chords", [])]
+        for h in s.get("hairpins", []):
+            events.append((parse_at(h["at"]), 0, f"{s['id']} {h['at']} {h['part']} hairpin "
+                           f"{h['from']} {h['to']} {h['dur']}"))
         for i, n in enumerate(s.get("notes", [])):
             events.append((parse_at(n["at"]), 1 + i, _note_line(s["id"], n)))
         for _, _, line in sorted(events, key=lambda e: (e[0], e[1])):
@@ -1004,6 +1052,11 @@ def parse_text(text: str) -> tuple[dict | None, list[Finding]]:
                     if len(toks) != 4:
                         raise ValueError("a chord line is: section bar:beat chord SYMBOL (no spaces in the symbol)")
                     s.setdefault("chords", []).append({"at": toks[1], "symbol": toks[3]})
+                elif toks[3:4] == ["hairpin"]:
+                    if len(toks) != 7:
+                        raise ValueError("a hairpin line is: section bar:beat part hairpin FROM TO DURATION")
+                    s.setdefault("hairpins", []).append({"at": toks[1], "part": toks[2], "from": toks[4],
+                                                          "to": toks[5], "dur": toks[6]})
                 else:
                     s.setdefault("notes", []).append(_parse_note(toks))
             else:
@@ -1116,6 +1169,10 @@ def from_score(score: Score, title: str | None = None) -> dict:
             return fmt_at(bar + 1, (off - bar * bpb) / unit + 1)
 
         inside = lambda t: start <= t < start + length
+        for h in score.hairpins:
+            if inside(h.t):
+                rec.setdefault("hairpins", []).append({"at": at(h.t), "part": pid[h.part], "from": h.opening,
+                                                       "to": h.target, "dur": fmt_frac((h.end - h.t) / 4)})
         rec["chords"] = [{"at": at(t), "symbol": c.replace(" ", "")} for t, c in score.chords if inside(t)]
         notes = []
         for n in score.notes:

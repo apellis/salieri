@@ -105,6 +105,9 @@ Score JSON (what you write; code turns it into exact notes):
 - For requested dynamics write "dyn" on the event or note at each change (ppp, pp, p, mp, mf, f, ff, fff).
   A mark sets that part's level until the next mark, across sections and repeats. Use "dyn" for visible marks,
   including explicit "mf". A p–mf–p arc needs all three changes. Check the submitted score before claiming it.
+- For a crescendo or diminuendo add a top-level "hairpins" list. Each item sets both ends of a gradual
+  change, e.g. {"part":"keys","t":0,"d":4,"from":"p","to":"mf"} in quarter-note beats. Include "sec" for
+  sectioned scores. Keep each span within its section. Avoid overlapping or conflicting dynamics in one part.
 - Form: for anything with more than one section, add "sections" (written once each, in order) and "form" (the
   order they are played, repeats included), and give every event "sec" with t counted from that section's start:
   "sections": [{"name": "Intro", "bars": 4}, {"name": "A", "bars": 8, "label": "head"}, {"name": "B", "bars": 8}],

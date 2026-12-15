@@ -1,16 +1,24 @@
 """New music can wait for Play. Exercise the page without a live instance, provider, mic or sound."""
 import importlib
-import json
 from pathlib import Path
-import shutil
-import subprocess
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-WEB = Path(__file__).resolve().parents[1] / "salieri" / "web"
-CHROME = (shutil.which("chromium") or shutil.which("google-chrome") or shutil.which("chromium-browser")
-          or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+from tests.browser import CHROME, run_browser
+
+
+def test_browser_uses_disposable_profile_and_mock_keychain(tmp_path):
+    with patch("tests.browser.subprocess.run") as launch:
+        launch.return_value.stdout = "<output>[true]</output>"
+        assert run_browser(tmp_path, "", "", fragment="#off", budget=8000) == [True]
+    launch.assert_called_once()
+    args = launch.call_args.args[0]
+    assert "--use-mock-keychain" in args and "--password-store=basic" in args
+    assert f"--user-data-dir={tmp_path / 'profile'}" in args
+    assert "--virtual-time-budget=8000" in args
+    assert args[-1] == (tmp_path / "index.html").as_uri() + "#off"
 
 
 def test_autoplay_setting(tmp_path, monkeypatch):
@@ -31,8 +39,6 @@ def test_autoplay_setting(tmp_path, monkeypatch):
 @pytest.mark.parametrize("enabled", [True, False])
 def test_result_playback(tmp_path, enabled):
     # Load the actual page with a fake settings endpoint. No settings tab visit before the first turn.
-    for script in WEB.glob("*.js"):
-        shutil.copy(script, tmp_path)
     setup = """
     const settings = {providers: {}, keys: {test: {}}, provider: 'test'};
     if (location.hash === '#off') settings.autoplay = false;
@@ -83,17 +89,9 @@ def test_result_playback(tmp_path, enabled):
       document.querySelector('output').textContent = JSON.stringify(calls);
     };
     """
-    page = (WEB / "index.html").read_text().replace("<script>", f"<script>{setup}</script><script>", 1)
-    path = tmp_path / "index.html"
-    path.write_text(page.replace("</body>", f"<script>{exercise}</script></body>"))
-    result = subprocess.run([CHROME, "--headless", "--disable-background-networking", "--mute-audio",
-                             f"--user-data-dir={tmp_path / 'profile'}", "--virtual-time-budget=8000", "--dump-dom",
-                             path.as_uri() + ("#on" if enabled else "#off")],
-                            capture_output=True, text=True, check=True, timeout=30)
+    output = run_browser(tmp_path, setup, exercise, fragment="#on" if enabled else "#off", budget=8000)
     typed = ["cand-a", "cand-b"]
     voice = ["A: First", "cand-a", "B: Second", "cand-b"]
     manual = ["cand-b", "cand-a"]
     expected = (typed + voice if enabled else []) + manual + [enabled, not enabled] + ([] if enabled else voice)
-    output = result.stdout.partition("<output>")[2].partition("</output>")[0]
-    assert output, "The browser didn't finish the playback scenario"
-    assert json.loads(output) == expected
+    assert output == expected

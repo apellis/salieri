@@ -19,17 +19,16 @@ SAMPLE_SETS = ["meta-piano", "meta-steel-guitar", "meta-nylon-guitar",
 MODULES = ["numpy", "soundfile", "soxr", "verovio", "mido", "fastapi", "httpx",
            "anthropic", "agents"]  # `agents` is the OpenAI Agents SDK
 
-_failures = 0
-
-
-def _line(status: str, name: str, detail: str = "") -> None:
-    global _failures
-    if status == "FAIL":
-        _failures += 1
-    print(f"{status} {name}" + (f" — {detail}" if detail else ""), flush=True)
-
 
 def main() -> int:
+    failures = 0
+
+    def _line(status: str, name: str, detail: str = "") -> None:
+        nonlocal failures
+        if status == "FAIL":
+            failures += 1
+        print(f"{status} {name}" + (f" — {detail}" if detail else ""), flush=True)
+
     print("Salieri doctor (self-hosted install check)")
 
     if sys.version_info >= (3, 13):
@@ -110,16 +109,18 @@ def main() -> int:
     var = pathlib.Path(__import__("os").environ.get("SALIERI_VAR", ROOT / "var"))
     try:
         var.mkdir(parents=True, exist_ok=True)
-        probe = var / ".doctor-write-test"
-        probe.write_text("ok")
-        probe.unlink()
+        # Test creation and writing here, not crash durability. On POSIX the file
+        # is anonymous or unlinked on open, so closing never removes a replacement.
+        with tempfile.TemporaryFile(dir=var, prefix=".doctor-write-test-") as probe:
+            probe.write(b"ok")
+            probe.flush()
         _line("PASS", "data dir writable", str(var))
     except Exception as e:  # noqa: BLE001
         _line("FAIL", "data dir writable", f"{var}: {type(e).__name__}: {e}")
 
-    print("doctor: " + ("all required checks passed" if not _failures else
-                        f"{_failures} required check(s) failed"))
-    return 1 if _failures else 0
+    print("doctor: " + ("all required checks passed" if not failures else
+                        f"{failures} required check(s) failed"))
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

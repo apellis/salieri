@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from salieri.music.score import canonicalize
 from salieri.notation import measure_boxes, notation_svg
 from salieri.views import page_views, playback_map
-from tests.test_autoplay import CHROME, WEB
+from tests.browser import CHROME, WEB, run_browser
 from tests.test_form import SONG
 
 
@@ -158,26 +158,12 @@ def test_marker_follows_one_player_in_browser(tmp_path):
       $('output').textContent = JSON.stringify({states, correctBox, scrolls});
     };
     """
-    data = _browser(tmp_path, setup, exercise)
+    data = run_browser(tmp_path, setup, exercise)
     none, start, next_bar, reprise = [None] * 3, ["0", "0", None], ["1", "1", None], ["3", "0", None]
     grid = [None, "0", "0"]
     assert data["states"] == [none, start, next_bar, next_bar, reprise, reprise, none, start,
                               grid, grid, [None, "1", "1"], none, start, none, start, none]
     assert data["correctBox"] and data["scrolls"] == 0
-
-
-def _browser(tmp_path, setup, exercise):
-    for script in WEB.glob("*.js"):
-        shutil.copy(script, tmp_path)
-    page = (WEB / "index.html").read_text().replace("<script>", f"<script>{setup}</script><script>", 1)
-    path = tmp_path / "index.html"
-    path.write_text(page.replace("</body>", f"<script>{exercise}</script></body>"))
-    result = subprocess.run([CHROME, "--headless", "--disable-background-networking", "--mute-audio",
-                             f"--user-data-dir={tmp_path / 'profile'}", "--virtual-time-budget=5000", "--dump-dom",
-                             path.as_uri()], capture_output=True, text=True, check=True, timeout=30)
-    out = result.stdout.partition("<output>")[2].partition("</output>")[0]
-    assert out, "Browser did not finish the playback scenario"
-    return json.loads(out)
 
 
 @pytest.mark.skipif(not Path(CHROME).is_file(), reason="Chrome or Chromium not installed")
@@ -296,7 +282,7 @@ def test_quick_play_and_stop_follow_the_right_recording(tmp_path):
       $('output').textContent = JSON.stringify(checks);
     };
     """
-    checks = _browser(tmp_path, setup, exercise)
+    checks = run_browser(tmp_path, setup, exercise)
     assert checks and all(checks.values()), [name for name, passed in checks.items() if not passed]
 
 
@@ -413,5 +399,5 @@ def test_seek_written_bars_in_browser(tmp_path, width):
       $('output').textContent = JSON.stringify(checks);
     };
     """.replace("WIDTH", str(width)).replace("SLOW", json.dumps(playback_map(canonicalize(dict(SONG, tempo_bpm=60))[0])))
-    checks = _browser(tmp_path, setup, exercise)
+    checks = run_browser(tmp_path, setup, exercise)
     assert checks and all(checks.values()), [name for name, passed in checks.items() if not passed]

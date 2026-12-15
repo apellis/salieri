@@ -3,8 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_autoplay import CHROME
-from tests.test_playback import _browser
+from tests.browser import CHROME, run_browser
 
 
 @pytest.mark.skipif(not Path(CHROME).is_file(), reason="Chrome or Chromium not installed")
@@ -51,7 +50,7 @@ def test_refresh_keeps_selection_and_new_session_but_skips_archived_and_deleted(
       }
     };
     """
-    assert _browser(tmp_path, setup, exercise) == [
+    assert run_browser(tmp_path, setup, exercise) == [
         ["s_recent", "s_recent", ["current", "s_recent"]],
         ["s_old", "s_old", ["s_old"]],
         ["s_empty", None, ["s_empty"]],
@@ -88,4 +87,4 @@ def test_late_refresh_cannot_replace_intentional_new_session(tmp_path):
       $('output').textContent = JSON.stringify(result);
     };
     """
-    assert _browser(tmp_path, setup, exercise) == ["s_empty", "s_empty", True, ["new"]]
+    assert run_browser(tmp_path, setup, exercise) == ["s_empty", "s_empty", True, ["new"]]

@@ -55,7 +55,8 @@ works either way, and the installer detects both).
 5. Add your API key by following [the next section](#add-your-api-key).
 
 6. Ask for something musical — for example, “Give me a moody four-chord progression I
-   can practise over” — and press play when Salieri offers an option.
+   can practise over”. New results play automatically by default. Turn off **Settings →
+   Autoplay new results** to wait until you press **Play** or say “play A”.
 
 If any step fails, work through the checks in the
 [installation guide](docs/install.md). It also covers installing without Docker,

@@ -1,0 +1,17 @@
+# Send only the sources needed by the Dockerfile to the builder.
+**
+!pyproject.toml
+!uv.lock
+!salieri/*.py
+!salieri/*.md
+!salieri/api/*.py
+!salieri/api/*.md
+!salieri/music/*.py
+!salieri/web/*.html
+!salieri/web/*.js
+!salieri/web/avatars/*.svg
+!scripts/*.py
+!scripts/install.sh
+!scripts/jrhodes3d.sha256
+!scripts/playtests/personas.json
+!docker/entrypoint.sh

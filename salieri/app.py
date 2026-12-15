@@ -1044,8 +1044,8 @@ def get_settings():
 
 
 SETTING_TYPES = {"cost": int, "personal_memory": bool, "proactivity": str, "new_session_minutes": int,
-                 "auto_accept": bool, "practice_speed": bool, "provider": str, "model": str, "reasoning": str,
-                 "base_url": str}
+                 "auto_accept": bool, "autoplay": bool, "practice_speed": bool, "provider": str, "model": str,
+                 "reasoning": str, "base_url": str}
 PROACTIVITY = ("low", "medium", "high")
 
 
@@ -1247,8 +1247,8 @@ Delegate before giving any answer that depends on backend work. A very short ack
 fine ("On it."). Do not guess the result while waiting.
 
 When results arrive, say them faithfully in your own voice: never add musical details they don't contain, and
-never claim something was played or changed unless the result says so. The app plays music right after you speak
-each part of a result, so stop talking as soon as you've said it.
+never claim something was played or changed unless the result says so. The app may play music right after you
+speak each part of a result, so stop talking as soon as you've said it.
 """
 
 

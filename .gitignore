@@ -1,7 +1,46 @@
+# Local credentials and host configuration
+.env
+.env.*
+!/.env.example
+*.env
+/.envrc
+/secrets/
+*.pem
+*.key
+/.docker/
+/docker-compose.override.yml
+/docker-compose.override.yaml
+
+# Sessions, rendered media, sample libraries and local backups
+/var/
+/media/
+/assets/samples/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+
+# Docker build records, local caches, exported images and backup archives
+*.dockerbuild
+/.buildx-cache/
+/.docker-cache/
+/docker-build/
+*.tar
+*.tar.gz
+*.tar.zst
+*.tgz
+
+# Python, test and packaging output
 .venv/
 __pycache__/
-*.pyc
-/var/
-/assets/samples/
+*.py[cod]
 .pytest_cache/
-.env
+.coverage
+htmlcov/
+/build/
+/dist/
+*.egg-info/
+.DS_Store

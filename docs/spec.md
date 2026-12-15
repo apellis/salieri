@@ -105,6 +105,7 @@ Interruption is natural: no push-to-talk. (UD, July 2026) Reasoning depth is inf
 
 ## Sound
 
+- New results play automatically by default. Users can turn autoplay off in Settings and play results on request. The choice persists across sessions. (UD, 2026-12-14)
 - Play once by default; loop on request. (UD)
 - A lead-sheet candidate (chord symbols over a fretted part, no piano written) offers a "Piano comp" checkbox: playback adds a simple piano comping the chord symbols underneath. A playback variant only — the piece itself is unchanged. (UD, 2026-12-14)
 - Back-to-back comparisons make clear which is which. (UD)

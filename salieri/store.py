@@ -328,7 +328,8 @@ class Store:
         self.x("delete from memory where id=?", mid)
 
     def settings(self, user: str) -> dict:
-        out = {"cost": 50, "personal_memory": True, "proactivity": "medium", "new_session_minutes": 30}
+        out = {"cost": 50, "personal_memory": True, "proactivity": "medium", "new_session_minutes": 30,
+               "autoplay": True}
         for r in self.q("select key, value from settings where user_id=?", user):
             out[r["key"]] = json.loads(r["value"])
         return out

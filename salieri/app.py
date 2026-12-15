@@ -290,7 +290,7 @@ def _context(sid: str, before: float | None = None, mcp: tuple[str, int | None] 
     if props:
         decisions = {m["id"]: m["data"].get("decision") for m in store.messages(sid)}
         latest = props[-1]["message_id"]
-        head = (store.piece(s["piece_id"]) or {}).get("head_score") if s["piece_id"] else None
+        head = (store.piece(s["piece_id"]) or {}).get("head") if s["piece_id"] else None
         lines.append("Recent candidates offered in this session (id, label, status, title, idea, score). Status: "
                      "[current] is the kept version; [accepted earlier] was kept before a later change; "
                      "[rejected] the user turned down; [pending] still awaits the user's thumbs up or down; "
@@ -300,7 +300,7 @@ def _context(sid: str, before: float | None = None, mcp: tuple[str, int | None] 
             if c["report"].get("kind") == "example":
                 tag = "example"
             elif d.get("status") == "accepted":
-                tag = ("current" if c["kept"] and c["score"] == head else "accepted earlier") \
+                tag = ("current" if head and c["kept"] and d.get("rid") == head else "accepted earlier") \
                     if d.get("cid") == c["id"] else "not chosen"
             elif d.get("status") == "rejected":
                 tag = "rejected"
@@ -848,9 +848,22 @@ def current_session():
 @app.get("/api/sessions/{sid}")
 def get_session(sid: str):
     s = store.session(sid)
-    if not s:
+    if not s or s["user_id"] != USER:
         raise HTTPException(404)
     props = {c["id"]: c for c in store.proposals(sid)}
+    piece = store.piece(s["piece_id"]) if s["piece_id"] else None
+    if piece and piece["user_id"] != USER:
+        raise HTTPException(404)
+    current = None
+    if piece and piece["head"] and piece["head_score"] is not None:
+        # Two acceptances can have identical scores. Only the head revision identifies the right recording.
+        cid = store.accepted_proposal(USER, piece["id"], piece["head"])
+        c = (props.get(cid) or store.proposal(cid)) if cid else None
+        if c and c["score"] == piece["head_score"] and c["report"].get("kind") != "example":
+            current = cid
+            if cid not in props:
+                # Reopened piece: include just the saved card, without the other session's conversation.
+                props[cid] = {k: c[k] for k in ("id", "label", "title", "score", "report", "audio", "midi", "kept")}
     for c in props.values():  # lay the grid out from the score at read time, so older proposals get it too
         try:
             score, _ = scores.load(c["score"])
@@ -858,14 +871,8 @@ def get_session(sid: str):
                 c["report"].update(page_views(score))
         except Exception:  # noqa: BLE001  the stored text views still show
             traceback.print_exc()
-    piece = store.piece(s["piece_id"]) if s["piece_id"] else None
     running = store.running_jobs(sid)
     job = ({k: running[0][k] for k in ("id", "status", "result", "created")} if running else None)
-    # the piece's current kept version, as the candidate it came from, so the page can always show it
-    current = None
-    if piece and piece["head_score"] is not None:
-        current = next((c["id"] for c in sorted(props.values(), key=lambda c: c["created"], reverse=True)
-                        if c["kept"] and c["score"] == piece["head_score"]), None)
     return {"session": s, "messages": store.messages(sid), "proposals": props, "piece": piece, "current": current,
             "revisions": store.revisions(piece["id"]) if piece else [], "job": job}
 

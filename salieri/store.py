@@ -290,6 +290,17 @@ class Store:
         return self.q("select id, parent, note, created from revisions where piece_id=? order by created", pid)
 
     # proposals ------------------------------------------------------------------------------
+    def accepted_proposal(self, user: str, pid: str, rid: str) -> str | None:
+        """Resolve a revision to its actual acceptance, including in another session of this piece."""
+        rows = self.q("""select c.id from proposals c
+                         join messages m on m.id=c.message_id and m.session_id=c.session_id
+                         join sessions s on s.id=c.session_id
+                         where s.user_id=? and s.piece_id=? and c.kept=1
+                           and json_extract(m.data, '$.decision.status')='accepted'
+                           and json_extract(m.data, '$.decision.cid')=c.id
+                           and json_extract(m.data, '$.decision.rid')=?""", user, pid, rid)
+        return rows[0]["id"] if len(rows) == 1 else None
+
     def add_proposal(self, sid: str, mid: str, label: str, title: str, idea: str, score: dict, report: dict,
                      audio: str | None, midi: str | None) -> str:
         pid = new_id("c")

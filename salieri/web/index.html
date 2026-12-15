@@ -127,7 +127,9 @@ input[type=range]:focus:not(:focus-visible) { outline:none; }
 #piecebar .titles { min-width:0; display:flex; flex-direction:column; }
 #piecename { font-weight:600; cursor:text; outline:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:4px; }
 #piecename[contenteditable="plaintext-only"], #piecename[contenteditable="true"] { box-shadow:0 0 0 1px var(--acc); padding:0 4px; text-overflow:clip; }
-#curbtn { margin-left:auto; font-size:13px; white-space:nowrap; }
+#curbtn { margin-left:auto; max-width:48%; min-width:0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--acc); }
+#curbtn:disabled { opacity:1; color:var(--mute); }
+#log > .saved { margin-bottom:20px; }
 #curbtn:not([hidden]) + #working { margin-left:0; }
 .cand.current { border-color:#d9a85bcc; }
 .cand.flash { animation:flash 1.2s ease-out; }
@@ -168,7 +170,6 @@ img.av { width:22px; height:22px; border-radius:50%; object-fit:cover; flex:none
 .cands { display:grid; gap:12px; margin-top:12px; }
 .cand { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel); min-width:0;
   transition:border-color .2s, box-shadow .2s; animation:rise .32s var(--ease); }
-.cand.kept { border-color:#d9a85b80; }
 .cand.is-playing { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-dim); }
 .cand .hd { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 12px; align-items:center; }
 .cand .play { width:42px; height:42px; border-radius:50%; padding:0; display:grid; place-items:center; background:var(--acc); border-color:var(--acc); color:#1a1408; }
@@ -216,9 +217,19 @@ body.nospeed .cand .speed { display:none; }
 .notation { background:#fbfaf6; border-radius:8px; padding:6px; margin:8px 0 0; }
 .notation img { display:block; width:100%; height:auto; transition:opacity .25s; }
 .notation .paper { display:block; position:relative; }
-.paper .bar-mark { position:absolute; display:none; pointer-events:none; border-radius:4px;
-  background:rgba(243,170,36,.26); box-shadow:inset 3px 0 #bc7400; }
-.paper img.loaded + .bar-mark.sounding { display:block; }
+.paper .bar-mark { position:absolute; display:none; pointer-events:none; border-radius:4px; }
+.paper img.loaded:not(.failed) ~ .bar-mark { display:block; }
+.paper .bar-mark.sounding { background:rgba(243,170,36,.26); box-shadow:inset 3px 0 #bc7400; }
+.cand .seekable { cursor:pointer; touch-action:manipulation; }
+.cand .paper .seekable, .cand .tab .seekable { pointer-events:all; }
+.seek-hint { display:none; font-size:12px; color:var(--mute); margin-top:8px; }
+.views:has(.seekable) .seek-hint { display:block; }
+.cand .seekable:focus-visible { outline-offset:-2px; }
+.paper .seekable:focus-visible { outline-color:#79501e; }
+@media (hover:hover) {
+  .cand .seekable:hover { outline:1px solid var(--acc); outline-offset:-1px; }
+  .paper .seekable:hover { background-color:rgba(217,168,91,.2); }
+}
 .tab rect.sounding { fill:rgba(255,191,77,.15); stroke:var(--acc); stroke-width:1.5; }
 .chart .bars span.sounding, .grid .sounding { background:rgba(255,191,77,.2); color:var(--fg); }
 .chart .bars span.sounding { box-shadow:inset 3px 0 var(--acc); }
@@ -259,7 +270,7 @@ body.nospeed .cand .speed { display:none; }
 /* what is playing, wherever the page is scrolled */
 #nowbar { display:flex; align-items:center; gap:10px; margin:8px 18px 0; padding:6px 8px 6px 12px; border:1px solid var(--line2); border-radius:999px;
   background:var(--raised); font-size:13px; transition:opacity .2s, transform .2s var(--ease); }
-#nowbar[hidden] { display:flex; opacity:0; transform:translateY(8px); pointer-events:none; height:0; padding:0; margin:0 18px; border-width:0; overflow:hidden; }
+#nowbar[hidden] { display:none; }
 #nowbar .eq { display:flex; gap:2px; align-items:flex-end; height:12px; }
 #nowbar .eq i { width:3px; background:var(--acc); border-radius:1px; animation:eq .9s ease-in-out infinite; }
 #nowbar .eq i:nth-child(2) { animation-delay:-.3s; } #nowbar .eq i:nth-child(3) { animation-delay:-.6s; }
@@ -272,10 +283,14 @@ body.nospeed .cand .speed { display:none; }
 #status:empty { display:none; }
 #caption { color:var(--mute); padding:4px 18px 0; font-size:13px; }
 #caption:empty { display:none; }
-#composer { display:flex; gap:6px; align-items:flex-end; margin:10px 18px 16px; padding:6px 6px 6px 14px; border:1px solid var(--line2); border-radius:22px;
+#entry { display:flex; align-items:flex-end; gap:10px; margin:10px 18px 16px; }
+#quickplay:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:5px; flex:none; height:46px; margin-bottom:2px;
+  border-radius:24px; background:var(--acc-dim); color:var(--acc); font-weight:600; font-size:14px; }
+#quickplay svg { width:20px; height:20px; }
+#composer { flex:1; min-width:0; display:flex; gap:6px; align-items:flex-end; padding:6px 6px 6px 14px; border:1px solid var(--line2); border-radius:22px;
   background:var(--panel); transition:border-color .15s; }
 #composer:focus-within { border-color:#d9a85b99; }
-#composer textarea { flex:1; resize:none; border:0; background:transparent; padding:7px 0; min-height:36px; max-height:200px; outline:none; line-height:1.4; }
+#composer textarea { flex:1; min-width:0; resize:none; border:0; background:transparent; padding:7px 0; min-height:36px; max-height:200px; outline:none; line-height:1.4; }
 #composer button.icon { width:36px; height:36px; flex:none; }
 #send { background:var(--acc); border-color:var(--acc); color:#1a1408; }
 #send.stop { background:var(--raised); border-color:var(--line2); color:var(--fg); }
@@ -305,11 +320,14 @@ body.nospeed .cand .speed { display:none; }
   .decide .q { flex-basis:100%; }
   .decide.done .q { flex-basis:auto; }
   .cand .hd { grid-template-columns:auto minmax(0,1fr); }
-  .cand .acts { grid-column:1 / -1; order:3; }
+  .cand .acts { grid-column:1 / -1; order:3; flex-wrap:wrap; }
   .cand .bar { grid-column:2; }
   .cand .tm { min-width:0; }
   #nowbar, #nowbar[hidden] { margin-left:12px; margin-right:12px; }
-  #composer { margin:8px 10px max(12px, env(safe-area-inset-bottom)); }
+  #entry { gap:7px; margin:8px 10px max(12px, env(safe-area-inset-bottom)); }
+  #quickplay { min-width:46px; padding:0 9px; }
+  #quickplay .action { display:none; }
+  #composer textarea:placeholder-shown { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #composer textarea { font-size:16px; } /* no zoom-on-focus in iOS Safari */
 }
 @keyframes slidein { from { transform:translateX(-100%); } to { transform:none; } }
@@ -373,19 +391,22 @@ body.nospeed .cand .speed { display:none; }
     <div id="piecebar">
       <button id="menubtn" class="icon ghost" style="display:none" aria-label="Sessions"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
       <div class="titles"><span id="piecename" title="Double-click to rename"></span><span id="intent"></span></div>
-      <button type="button" id="curbtn" class="ghost" hidden title="Jump to the version you kept: later requests build on it">Current version</button>
+      <button type="button" id="curbtn" class="ghost" hidden aria-live="polite"></button>
       <span id="working" hidden><i class="spin"></i><span class="lbl">Working</span></span>
     </div>
     <div id="log"></div>
     <div id="nowbar" hidden><span class="eq"><i></i><i></i><i></i></span><span class="what"></span><span class="tm"></span>
-      <button type="button" id="nowstop" title="Stop (Space)">Stop</button></div>
+      <button type="button" id="nowstop" title="Stop and rewind (Space)">Stop</button></div>
     <div id="status"></div>
     <div id="caption"></div>
-    <form id="composer">
-      <textarea id="input" rows="1" placeholder="Ask for something to hear"></textarea>
-      <button type="button" id="talk" class="icon" title="Talk to Salieri (Space stops playback)" aria-label="Talk"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18"/></svg></button>
-      <button type="button" class="icon" id="send" title="Send (Enter)" aria-label="Send"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
-    </form>
+    <div id="entry">
+      <button type="button" id="quickplay" hidden disabled></button>
+      <form id="composer">
+        <textarea id="input" aria-label="Message" rows="1" placeholder="Ask for something to hear"></textarea>
+        <button type="button" id="talk" class="icon" title="Talk to Salieri (Space stops playback)" aria-label="Talk"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18"/></svg></button>
+        <button type="button" class="icon" id="send" title="Send (Enter)" aria-label="Send"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
+      </form>
+    </div>
   </main>
 </div>
 
@@ -608,16 +629,13 @@ function chartHTML(text) {
 function candHTML(c) {
   if (!c) return '';
   const rep = c.report || {};
-  // The piece's current version never folds its music away, however far up the session it is.
-  const cur = lastSession && lastSession.current === c.id;
   const ex = rep.kind === 'example';
-  return `<div class="cand ${c.kept?'kept':''}${cur?' current open':''}${ex?' example':''}" id="cand-${c.id}">
+  return `<div class="cand${ex?' example':''}" id="cand-${c.id}">
     <div class="hd">
       ${c.audio ? `<button class="play" data-play="${c.id}" aria-label="Play ${c.label}" title="Play or pause (key ${c.label})">${ICON_PLAY}${ICON_PAUSE}</button>` : '<span></span>'}
       <div class="name"><span class="lab">${c.label}</span><span class="ti">${esc(c.title)}</span></div>
       <div class="acts">
-        ${cur ? '<span class="badge" title="The current version of your piece: later requests build on it">Current</span>'
-          : ex ? '<span class="badge ex" title="Illustrates the answer; not a version of your piece">Example</span>' : ''}
+        ${ex ? '<span class="badge ex" title="Illustrates the answer; not a version of your piece">Example</span>' : ''}
         ${c.audio ? `<button data-loop="${c.id}" aria-pressed="false" title="Play this one over and over">Loop</button>` : ''}
         ${c.audio ? `<button class="speed" data-speed="${c.id}" aria-pressed="false" title="Playback speed (click to change). Same pitch; the tempo mark stays the written tempo.">1x</button>` : ''}
         ${rep.comp_audio ? `<label class="compchk" title="Play it with a simple piano comping the chords underneath"><input type="checkbox" data-comp="${c.id}" data-comp-src="media/${rep.comp_audio}" data-plain-src="media/${c.audio}"> Piano comp</label>` : ''}
@@ -629,8 +647,9 @@ function candHTML(c) {
     ${rep.playing ? `<div class="playing">Playing it: ${esc(rep.playing)}</div>` : ''}
     <button class="ghost showmusic" data-showmusic>Show the music</button>
     <div class="views">
+    <small class="seek-hint">Select a bar to seek. Repeated bars go to the first pass.</small>
     ${rep.chart ? chartHTML(rep.chart) : ''}
-    ${rep.notation ? `<div class="notation"><span class="paper"><img data-notation="${c.id}" loading="lazy" alt="Standard notation"><i class="bar-mark" aria-hidden="true"></i></span></div>` : ''}
+    ${rep.notation ? `<div class="notation"><span class="paper"><img data-notation="${c.id}" loading="lazy" alt="Standard notation"></span></div>` : ''}
     ${rep.tab ? `<div class="tabview" data-tab="${c.id}"></div>` : ''}
     ${rep.tab || rep.notation ? '' : rep.layout ? `<pre class="grid" data-grid="${c.id}"></pre>` : (rep.views||[]).map(v => `<pre>${esc(v)}</pre>`).join('')}
     </div>
@@ -671,25 +690,21 @@ function decisionHTML(m, d) {
 
 // After a decision: redraw every decision bar and the Current badges in place, so nothing that is playing stops.
 async function refreshDecisions() {
-  const d = await api('api/sessions/' + sid); lastSession = d; showHeader(d); loadSessions();
+  const id = sid, request = ++sessionRequest;
+  const d = await api('api/sessions/' + id);
+  if (sid !== id || request !== sessionRequest) return;
+  lastSession = d; showHeader(d); loadSessions();
   for (const m of d.messages) {
     const el = document.querySelector(`#log .msg[data-mid="${m.id}"]`); if (!el) continue;
     const bar = el.querySelector('.decide'), html = decisionHTML(m, d);
     if (bar) bar.outerHTML = html || ''; else if (html) el.insertAdjacentHTML('beforeend', html);
   }
-  document.querySelectorAll('#log .cand').forEach(card => {
-    const id = card.id.slice(5), c = d.proposals[id]; if (!c) return;
-    const cur = d.current === id;
-    card.classList.toggle('current', cur); card.classList.toggle('kept', !!c.kept);
-    if (cur) card.classList.add('open');
-    const acts = card.querySelector('.acts'), badge = acts.querySelector('.badge:not(.ex)');
-    if (cur && !badge) acts.insertAdjacentHTML('afterbegin', '<span class="badge" title="The current version of your piece: later requests build on it">Current</span>');
-    if (!cur && badge) badge.remove();
-  });
+  syncCurrent();
 }
 async function decide(mid, body) {
+  const id = sid;
   await api(`api/messages/${mid}/decision`, {method:'POST', body});
-  await refreshDecisions();
+  if (id === sid) await refreshDecisions();
 }
 
 const ICON_PLAY = '<svg class="i-play" viewBox="0 0 20 20" fill="currentColor"><path d="M6.5 4.2v11.6a.7.7 0 0 0 1.06.6l9.2-5.8a.7.7 0 0 0 0-1.2l-9.2-5.8a.7.7 0 0 0-1.06.6z"/></svg>';
@@ -704,17 +719,61 @@ let AVV = Date.now();
 const avImg = role => `<img class="av" data-av="${role}" src="api/avatar/${role}?v=${AVV}" alt="">`;
 const who = (role, t) => `<div class="who">${role in AV_ROLES ? avImg(role) : ''}${WHO[role] || role}${t ? `<time>${new Date(t*1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}</time>` : ''}</div>`;
 
-let lastSession = null;
+let lastSession = null, sessionRequest = 0;
 function showHeader(d) {
   const p = d.piece, named = p && !p.name.startsWith('Untitled');
   $('#piecename').textContent = named ? p.name : (d.session.title || (p ? p.name : 'New session'));
   $('#piecename').dataset.pid = p ? p.id : '';
   $('#intent').textContent = p && p.memory.intent ? p.memory.intent : '';
   document.title = (named ? p.name + ' · ' : '') + 'Salieri';
-  $('#curbtn').hidden = !(d.current && d.proposals[d.current]);
+}
+// The head can be older than the last answer, and can come from a different session of this piece.
+// Use the same card and media element for quick Play, including its speed, playhead and piano comp.
+const currentCard = () => lastSession?.current && document.getElementById('cand-' + lastSession.current);
+function syncCurrent() {
+  const d = lastSession, c = d?.current && d.proposals[d.current];
+  const saved = $('#log > .saved');
+  if (saved && (!c || saved.id !== 'cand-' + c.id)) {
+    saved.querySelector('audio')?.pause();
+    saved.remove();
+  }
+  if (c && !currentCard()) {
+    $('#log').insertAdjacentHTML('afterbegin', candHTML(c));
+    currentCard().classList.add('saved');
+  }
+  const head = d?.piece?.head;
+  const n = head ? (d.revisions || []).findIndex(r => r.id === head) + 1 : 0;
+  const version = n ? 'v' + n : '';
+  const card = currentCard();
+  for (const prev of document.querySelectorAll('#log .cand.current')) {
+    if (prev === card) continue;
+    prev.classList.remove('current');
+    prev.querySelector('.badge')?.remove();
+  }
+  if (card) {
+    const needsLayout = !card.classList.contains('open');
+    card.classList.add('current', 'open');
+    const badge = card.querySelector('.badge') || document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = version ? 'Current ' + version : 'Current';
+    if (!badge.isConnected) card.querySelector('.acts').prepend(badge);
+    if (needsLayout) layoutGrids();
+  }
+  const audio = card?.querySelector('audio');
+  const missing = !audio || audio.error;
+  const label = head ? [`Current ${version || 'version'}`, missing && 'No audio', c?.label, c?.title]
+    .filter(Boolean).join(' · ') : 'No current version';
+  const jump = $('#curbtn');
+  jump.hidden = !head && !Object.keys(d?.proposals || {}).length;
+  jump.disabled = !c;
+  jump.textContent = label;
+  jump.title = c ? 'Jump to ' + label : jump.textContent;
+  $('#quickplay').hidden = !head;
+  $('#quickplay').dataset.version = version;
+  showNow();
 }
 $('#curbtn').onclick = () => {
-  const card = lastSession && document.getElementById('cand-' + lastSession.current);
+  const card = currentCard();
   if (!card) return;
   card.classList.add('open');
   layoutGrids();
@@ -726,11 +785,17 @@ const EMPTY = `<div class="empty"><h2>What are we writing?</h2>
   <div class="chips">${['A warm piano lullaby in D, 8 bars', 'Fingerstyle guitar intro in DADGAD', 'A funky bass line over Em7 to A7']
     .map(t => `<button type="button" data-suggest="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
 async function loadSession(id) {
-  if (sid && sid !== id) userStop();
+  const request = ++sessionRequest;
+  if (sid && sid !== id) {
+    userStop();
+    lastSession = null;
+    $('#log').replaceChildren();
+    syncCurrent();
+  }
   sid = id;
   syncBusy();
   const d = await api('api/sessions/' + id);
-  if (sid !== id) return;  // another session was picked while this one loaded
+  if (sid !== id || request !== sessionRequest) return;
   scoreMarker.clear();
   lastSession = d;
   showHeader(d);
@@ -738,7 +803,10 @@ async function loadSession(id) {
   if (d.job && !turns.has(id)) watch(id, d.job.id, d.job.created * 1000);
   const run = turns.get(id);
   syncBusy();
-  if (!d.messages.length && !run) { $('#log').innerHTML = EMPTY; loadSessions(); return; }
+  if (!d.messages.length && !run) {
+    $('#log').innerHTML = d.piece?.head ? '' : EMPTY;
+    syncCurrent(); loadSessions(); return;
+  }
   const pendMid = run ? (run.mid || (d.job && d.job.result && d.job.result.message_id)) : null;
   // Earlier answers fold their music away so a long session stays easy to scroll; one click shows it again.
   const latestAnswer = (d.messages.filter(m => (m.data.candidates || []).length).slice(-1)[0] || {}).id;
@@ -756,9 +824,9 @@ async function loadSession(id) {
     return `<div class="msg ${m.role}${older}" data-mid="${m.id}">${who(m.role, m.created)}<div class="b">${esc(m.text)}</div>${retry}${mem}${cands ? `<div class="cands">${cands}</div>` : ''}${decisionHTML(m, d)}</div>`;
   }).join('') + (run && !pendMid ? PENDING : '');
   if (run) paintTurn();
+  syncCurrent();
   layoutGrids();
   toBottom();
-  showNow();
   loadSessions();
 }
 
@@ -772,10 +840,7 @@ function layoutGrids() {
     if (img.offsetParent === null) continue;  // folded away: engrave it when it is shown
     const w = img.parentElement.clientWidth, pw = w < 700 ? 1000 : w < 1200 ? 1600 : 2400;
     const src = `api/proposals/${img.dataset.notation}/notation.svg?w=${pw}`;
-    if (img.getAttribute('src') !== src) {
-      img.classList.remove('loaded');
-      img.setAttribute('src', src);
-    }
+    scoreMarker.setNotation(img, src);
   }
   for (const div of document.querySelectorAll('.tabview')) {
     if (div.offsetParent === null) continue;
@@ -793,7 +858,7 @@ function layoutGrids() {
     const width = Math.floor((pre.clientWidth - 16) / (charWidth || 7.5)) - 1;
     drawGrid(pre, c.report.layout, width);
   }
-  scoreMarker.refresh();
+  scoreMarker.layout();
 }
 // Opening a session lands on its latest answer. Notation arrives after the page is drawn and pushes it down, so
 // keep the view at the bottom as images load, until the user scrolls on their own.
@@ -806,7 +871,7 @@ $('#log').addEventListener('load', e => {
   if (e.target.tagName === 'IMG') e.target.classList.add('loaded');
   if (stick && e.target.tagName === 'IMG') { const log = $('#log'); log.style.scrollBehavior = 'auto'; log.scrollTop = log.scrollHeight; log.style.scrollBehavior = ''; }
 }, true);
-$('#log').addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.add('loaded'); }, true);
+$('#log').addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.classList.add('loaded', 'failed'); }, true);
 for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) $('#log').addEventListener(type, () => { stick = false; }, {passive: true});
 let gridTimer = null;
 addEventListener('resize', () => { clearTimeout(gridTimer); gridTimer = setTimeout(layoutGrids, 150); });
@@ -863,10 +928,12 @@ async function cancelTurn() {
 // Fill in the in-progress answer of a turn from the server: its text and any candidates not yet on the page.
 // Never re-renders what is already there, so a candidate that is playing keeps playing.
 async function fillPending(mid) {
+  const request = sessionRequest;
   const d = await api('api/sessions/' + sid);
-  lastSession = d;
+  if (request !== sessionRequest) return [];
   const m = d.messages.find(x => x.id === mid);
   if (!m || !$('#pendcands')) return [];
+  lastSession = d;
   const added = [];
   for (const cid of (m.data.candidates || [])) {
     if (document.getElementById('cand-' + cid) || !d.proposals[cid]) continue;
@@ -874,6 +941,8 @@ async function fillPending(mid) {
     added.push(d.proposals[cid]);
   }
   if (m.text) { $('#pendtext').textContent = m.text; $('#pendtext').hidden = false; }
+  showHeader(d);
+  syncCurrent();
   layoutGrids();
   return added;
 }
@@ -910,6 +979,7 @@ function watch(tsid, job, t0, onReady = () => {}) {
     if (sid === tsid) {
       if (t.mid && !failed && $('#pendmsg')) {
         for (const c of await fillPending(t.mid)) t.onReady(c);
+        if (sid !== tsid || !$('#pendmsg')) return null;
         const sk = $('#pending'); if (sk) sk.parentElement.remove();
         $('#pendmsg').dataset.mid = t.mid;
         for (const id of ['pendmsg', 'pendtext', 'pendcands']) { const el = document.getElementById(id); if (el) el.removeAttribute('id'); }
@@ -997,16 +1067,23 @@ const lastAudios = () => [...([...document.querySelectorAll('#log .msg')].revers
 
 // Comparisons play back to back, once each, A then B then C. Resolves when done or stopped.
 let seqToken = 0, seqResolve = null, userStops = 0;
-function userStop() { userStops++; stopPlayback(); }
+function userStop() {
+  const target = nowAudio || scoreMarker.audio || (lastHeard?.isConnected ? lastHeard : null);
+  userStops++;
+  stopPlayback(target);
+  if (target) paint(target);
+  showNow();
+}
 let seqCurrent = null;
 // End a running sequence without touching other audio (the user took over playback by hand).
 function endSequence() {
   seqToken++; seqCurrent = null;
   if (seqResolve) { const r = seqResolve; seqResolve = null; r(); }
 }
-function stopPlayback() {
-  scoreMarker.clear();
+function stopPlayback(rewind = null) {
   document.querySelectorAll('audio').forEach(a => { if (a !== voiceAudio) { a.pause(); a.loop = false; } });
+  scoreMarker.stop(rewind);
+  document.querySelectorAll('[data-loop]').forEach(b => b.setAttribute('aria-pressed', 'false'));
   endSequence();
 }
 function playSequence(auds) {
@@ -1074,12 +1151,21 @@ function regainMicAfterMusic() {
 document.addEventListener('play', e => { if (e.target !== voiceAudio) { clearTimeout(micBack); releaseMicForMusic(); } }, true);
 for (const ev of ['pause', 'ended']) document.addEventListener(ev, e => { if (e.target !== voiceAudio) regainMicAfterMusic(); }, true);
 
+function toggleAudio(a) {
+  if (a.paused) a.play().catch(() => {}); else a.pause();
+}
+$('#quickplay').onclick = () => {
+  const a = currentCard()?.querySelector('audio');
+  if (!a) return;
+  userStops++; // don't let queued autoplay take over from an explicit choice
+  endSequence();
+  toggleAudio(a);
+};
 $('#log').addEventListener('click', async e => {
   const t = e.target;
   const btn = t.closest('button');
   if (btn && btn.dataset.play) {
-    const a = btn.closest('.cand').querySelector('audio');
-    if (a.paused) a.play().catch(() => {}); else a.pause();
+    toggleAudio(btn.closest('.cand').querySelector('audio'));
   }
   const dbtn = t.closest('[data-accept],[data-reject],[data-undo]');
   if (dbtn && !dbtn.disabled) {
@@ -1108,9 +1194,13 @@ $('#log').addEventListener('change', e => {
   const t = e.target;
   if (!t.dataset || !t.dataset.comp) return;
   const a = t.closest('.cand').querySelector('audio');
-  const at = a.currentTime, wasPlaying = !a.paused;
+  const at = a.currentTime, wasPlaying = !a.paused, stops = userStops;
   a.src = t.checked ? t.dataset.compSrc : t.dataset.plainSrc;
-  a.addEventListener('loadedmetadata', () => { a.currentTime = Math.min(at, a.duration || at); if (wasPlaying) a.play().catch(() => {}); }, {once: true});
+  a.addEventListener('loadedmetadata', () => {
+    if (stops !== userStops || !a.isConnected) return;
+    a.currentTime = Math.min(at, a.duration || at);
+    if (wasPlaying && lastHeard === a) a.play().catch(() => {});
+  }, {once: true});
 });
 $('#log').addEventListener('pointerdown', e => {
   const sc = e.target.closest('.scrub'); if (!sc) return;
@@ -1122,7 +1212,7 @@ $('#log').addEventListener('pointerdown', e => {
 });
 
 // Each candidate's play button, bar and time follow its audio; the bar above the composer shows what is playing.
-const scoreMarker = followScore($('#log'), card => lastSession?.proposals[card.id.slice(5)]?.report?.playback, api);
+const scoreMarker = followScore($('#log'), card => lastSession?.proposals[card.id.slice(5)]?.report?.playback, api, paint);
 function paint(a) {
   const card = a.closest('.cand'); if (!card) return;
   const d = a.duration, t = a.currentTime;
@@ -1132,18 +1222,28 @@ function paint(a) {
 }
 let nowAudio = null;
 function showNow() {
-  const a = [...document.querySelectorAll('#log audio')].find(x => !x.paused);
+  const a = [...document.querySelectorAll('#log audio')].find(x => !x.paused && !x.ended);
   nowAudio = a || null;
+  const quick = $('#quickplay'), current = currentCard()?.querySelector('audio');
+  const playing = a && a === current, action = playing ? 'Pause' : 'Play';
+  quick.disabled = !current || !!current.error;
+  quick.innerHTML = (playing ? ICON_PAUSE : ICON_PLAY) + `<span class="action">${action}</span>${esc(quick.dataset.version)}`;
+  quick.title = quick.disabled ? 'Current audio unavailable' : action + ' ' + $('#curbtn').textContent;
+  quick.setAttribute('aria-label', quick.title);
   document.querySelectorAll('.cand.is-playing').forEach(c => { if (!a || c !== a.closest('.cand')) c.classList.remove('is-playing'); });
   if (!a) { $('#nowbar').hidden = true; return; }
   const card = a.closest('.cand'); card.classList.add('is-playing');
-  $('#nowbar .what').innerHTML = `<b>${esc(card.querySelector('.lab').textContent)}</b> · ${esc(card.querySelector('.ti').textContent)}${a.loop ? ' · looping' : ''}${a.playbackRate !== 1 ? ` · ${a.playbackRate}x` : ''}`;
+  const kind = playing ? 'Current' : card.classList.contains('example') ? 'Example' : 'Preview';
+  $('#nowbar .what').innerHTML = `<b>${kind} · ${esc(card.querySelector('.lab').textContent)}</b> · ${esc(card.querySelector('.ti').textContent)}${a.loop ? ' · looping' : ''}${a.playbackRate !== 1 ? ` · ${a.playbackRate}x` : ''}`;
   $('#nowbar').hidden = false; paint(a);
 }
 for (const type of ['play', 'pause', 'ended', 'emptied']) document.addEventListener(type, e => { if (e.target.closest && e.target.closest('#log')) showNow(); }, true);
+$('#log').addEventListener('error', e => {
+  if (e.target.tagName === 'AUDIO' && e.target.closest('.cand') === currentCard()) syncCurrent();
+}, true);
 for (const type of ['timeupdate', 'loadedmetadata', 'durationchange', 'seeked']) document.addEventListener(type, e => { if (e.target.closest && e.target.closest('.cand')) paint(e.target); }, true);
 $('#nowbar .what').onclick = () => nowAudio && nowAudio.closest('.cand').scrollIntoView({block: 'nearest', behavior: 'smooth'});
-$('#nowstop').onclick = () => { userStop(); document.querySelectorAll('[data-loop]').forEach(b => b.setAttribute('aria-pressed', 'false')); };
+$('#nowstop').onclick = userStop;
 
 // The message box grows with what is typed, up to a few lines.
 const grow = () => { const el = $('#input'); el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 200) + 'px'; };
@@ -1536,8 +1636,10 @@ async function playMusic(auds) {
 function localCommand(text) {
   const cmd = parseCommand(text);
   const auds = lastAudios();
-  if (!cmd || !auds.length) return null;
-  if (cmd.kind === 'stop') return {say: 'Stopped.', act: () => userStop()};
+  if (!cmd) return null;
+  if (cmd.kind === 'stop') return {say: 'Stopped.', act: userStop};
+  if (cmd.kind === 'pause') return {say: 'Paused.', act: () => { userStops++; endSequence(); nowAudio?.pause(); }};
+  if (!auds.length) return null;
   if (cmd.kind === 'replay') return {say: 'Playing them again.', act: () => playMusic(auds)};
   if (cmd.kind === 'speed') {  // the one playing or heard last, else the only one
     const a = auds.find(x => !x.paused) || (auds.includes(lastHeard) ? lastHeard : auds.length === 1 ? auds[0] : null);
@@ -1652,7 +1754,7 @@ function onVoiceEvent(e) {
       userBuf += e.delta; noteSpeech('user', e.delta); caption('Heard: ' + userBuf.slice(-160));
       // Barge-in: real words while music plays or results are being read out end that run immediately.
       if ((narrating || seqResolve) && (userBuf.match(/[a-z']+/gi) || []).length >= 2) {
-        narrating = false; userStop(); voiceAudio.muted = false;
+        narrating = false; userStops++; stopPlayback(); voiceAudio.muted = false;
       }
       break;
     case 'session.output_transcript.delta':
@@ -1692,7 +1794,7 @@ document.addEventListener('keydown', e => {
   if (a.paused) { a.play().catch(() => {}); card.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } else a.pause();
 });
 document.addEventListener('keydown', e => {
-  if (e.code === 'Space' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT'
+  if (e.code === 'Space' && document.activeElement !== $('#quickplay') && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT'
       && !document.activeElement.isContentEditable) {
     e.preventDefault(); userStop(); voiceAudio.muted = false; if (mic) setMic(true);
   }

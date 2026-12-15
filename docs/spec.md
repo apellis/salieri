@@ -106,7 +106,10 @@ Interruption is natural: no push-to-talk. (UD, July 2026) Reasoning depth is inf
 ## Sound
 
 - New results play automatically by default. Users can turn autoplay off in Settings and play results on request. The choice persists across sessions. (UD, 2026-12-14)
+- Stop rewinds the playing version to 0:00. Pause preserves its position for resume. (UD)
+- Identify the current version in chat and keep Play for that version beside the message box. Previewing a candidate leaves the current version unchanged. (UD)
 - Highlight the current bar in the score of the version playing. The marker follows the audio without scrolling the page. (UD, 2026-12-14)
+- Selecting a written bar seeks that version to the bar's start and preserves whether it was playing or paused. (UD)
 - Requested dynamics should be written into the score, visible and audible in playback. Preserve unmarked music without adding markings. (UD)
 - Play once by default; loop on request. (UD)
 - A lead-sheet candidate (chord symbols over a fretted part, no piano written) offers a "Piano comp" checkbox: playback adds a simple piano comping the chord symbols underneath. A playback variant only — the piece itself is unchanged. (UD, 2026-12-14)

@@ -5,7 +5,7 @@
 (function (root) {
   const LEAD = /^(?:(?:ok|okay|alright|and|now|so|just|please|hey|salieri|can you|could you|would you)\s+)+/;
   const TAIL = /(?:\s+(?:please|now|thanks|thank you|for me))+$/;
-  const STOP = /^(?:stop|quiet|pause|stop (?:it|that|playing|the music))$/;
+  const STOP = /^(?:stop|quiet|stop (?:it|that|playing|the music))$/;
   const REPLAY = /^(?:again|replay|one more time|play (?:it |them |that |those )?again|play (?:them )?all(?: again)?)$/;
   const PICK = /^(play|loop|hear|let me hear)\s+(?:version\s+|option\s+|candidate\s+)?([abc])(?:\s+again)?$/;
   // "keep that", "save it", "remember that one", "keep B": the same as pressing Keep. No letter = the one just heard.
@@ -19,6 +19,7 @@
   function parseCommand(text) {
     const t = String(text || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
       .replace(LEAD, '').replace(TAIL, '').trim();
+    if (t === 'pause') return {kind: 'pause'};
     if (STOP.test(t)) return {kind: 'stop'};
     if (REPLAY.test(t)) return {kind: 'replay'};
     const m = t.match(PICK);

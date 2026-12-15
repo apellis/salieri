@@ -75,6 +75,43 @@ def test_accept_then_undo_restores_the_version_before(app_mod):
     assert head(app_mod, sid) is None and app_mod.get_session(sid)["current"] is None
 
 
+def test_current_recording_follows_revision_even_when_scores_match(app_mod):
+    store = app_mod.store
+    sid = store.new_session(app_mod.USER)["id"]
+    first, (a,) = answer(app_mod, sid, "A")
+    second, (b,) = answer(app_mod, sid, "A")
+    for cid in (a, b):
+        store.x("update proposals set score=?, audio=? where id=?", json.dumps(_doc("D4")), cid + ".mp3", cid)
+    decide(app_mod, second, {"accept": b})
+    decide(app_mod, first, {"accept": a})  # earlier proposal, same label and score, newer acceptance
+    d = app_mod.get_session(sid)
+    assert d["current"] == a
+    assert f"{b} A [accepted earlier]" in app_mod._context(sid)
+    other = store.new_session(app_mod.USER)["id"]
+    store.open_piece(other, d["piece"]["id"])
+    reopened = app_mod.get_session(other)
+    assert reopened["current"] == a and list(reopened["proposals"]) == [a]
+    assert reopened["proposals"][a]["audio"] == a + ".mp3" and not reopened["messages"]
+    decide(app_mod, first, {"undo": True})
+    assert app_mod.get_session(other)["current"] == b
+    # A workspace version with no linked recording must not borrow an earlier take of the same notes.
+    store.commit(d["piece"]["id"], _doc("D4"), "saved by the composer")
+    assert app_mod.get_session(sid)["current"] is None
+    assert not app_mod.get_session(other)["proposals"]
+
+
+def test_reopened_piece_cannot_borrow_another_users_recording(app_mod):
+    store = app_mod.store
+    sid = store.new_session(app_mod.USER)["id"]
+    mid, (a,) = answer(app_mod, sid, "A")
+    decide(app_mod, mid, {"accept": a})
+    other = store.new_session(app_mod.USER)["id"]
+    store.open_piece(other, store.session(sid)["piece_id"])
+    store.x("update sessions set user_id=? where id=?", "another-user", sid)
+    assert app_mod.get_session(other)["current"] is None
+    assert not app_mod.get_session(other)["proposals"]
+
+
 def test_reject_remembers_what_was_turned_down(app_mod):
     sid = app_mod.store.new_session(app_mod.USER)["id"]
     m1, (a,) = answer(app_mod, sid, "A")

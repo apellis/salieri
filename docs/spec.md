@@ -107,6 +107,7 @@ Interruption is natural: no push-to-talk. (UD, July 2026) Reasoning depth is inf
 
 - New results play automatically by default. Users can turn autoplay off in Settings and play results on request. The choice persists across sessions. (UD, 2026-12-14)
 - Highlight the current bar in the score of the version playing. The marker follows the audio without scrolling the page. (UD, 2026-12-14)
+- Requested dynamics should be written into the score, visible and audible in playback. Preserve unmarked music without adding markings. (UD)
 - Play once by default; loop on request. (UD)
 - A lead-sheet candidate (chord symbols over a fretted part, no piano written) offers a "Piano comp" checkbox: playback adds a simple piano comping the chord symbols underneath. A playback variant only — the piece itself is unchanged. (UD, 2026-12-14)
 - Back-to-back comparisons make clear which is which. (UD)

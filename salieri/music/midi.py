@@ -6,13 +6,19 @@ import io
 import mido
 
 from .instrument_presets import SOUNDFONT_PRESETS
-from .score import Score
+from .score import Note, Score
 
 TPB = 480
 PROGRAMS = {"piano": 0, "electric_piano": 4, "steel_guitar": 25, "nylon_guitar": 24, "electric_guitar": 27,
             "baritone_guitar": 25, "guitar": 25, "bass": 32, "synth_pad": 89,
             **{id_: preset.program for id_, preset in SOUNDFONT_PRESETS.items()}}
 VEL = {1: 50, 2: 75, 3: 105}
+DYNAMIC_VELOCITY = {"ppp": 26, "pp": 38, "p": 50, "mp": 63, "mf": 75, "f": 105, "ff": 116, "fff": 127}
+
+
+def note_velocity(n: Note) -> int:
+    """Shared by the MIDI export and FluidSynth. Keep the original three levels for velocity-only notes."""
+    return DYNAMIC_VELOCITY.get(n.sounding_dyn, VEL.get(n.vel, 75))
 
 
 def to_midi_bytes(score: Score) -> bytes:
@@ -31,7 +37,7 @@ def to_midi_bytes(score: Score) -> bytes:
             if n.part != pid:
                 continue
             on = round(n.t * TPB)
-            evs.append((on, 1, mido.Message("note_on", note=n.pitch.midi, velocity=VEL.get(n.vel, 75), channel=ch)))
+            evs.append((on, 1, mido.Message("note_on", note=n.pitch.midi, velocity=note_velocity(n), channel=ch)))
             evs.append((on + max(1, round(n.d * TPB)), 0, mido.Message("note_off", note=n.pitch.midi, velocity=0, channel=ch)))
         evs.sort(key=lambda e: (e[0], e[1]))
         now = 0

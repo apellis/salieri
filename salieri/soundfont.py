@@ -90,7 +90,7 @@ def _open_bank(bank: pathlib.Path, sr: int):
 def render_parts(bank: pathlib.Path, tracks: Iterable[tuple[int, list[Note], np.ndarray]],
                  sr: int, seconds_per_beat: float) -> None:
     """Fill existing interleaved float32 stereo buses, one preset at a time on one synth."""
-    from salieri.music.midi import VEL
+    from salieri.music.midi import note_velocity
 
     with _open_bank(bank, sr) as (lib, synth, sfid):
         def write(address: int, frames: int) -> None:
@@ -109,7 +109,7 @@ def render_parts(bank: pathlib.Path, tracks: Iterable[tuple[int, list[Note], np.
                 if start >= len(bus):
                     continue
                 end = min(len(bus), max(start + 1, int(float(n.t + n.d) * seconds_per_beat * sr)))
-                events.extend(((start, VEL.get(n.vel, 75), n.pitch.midi, token), (end, 0, n.pitch.midi, token)))
+                events.extend(((start, note_velocity(n), n.pitch.midi, token), (end, 0, n.pitch.midi, token)))
             # MIDI retriggers a key rather than layering it on one channel. Ignore any older note-off
             # after a new attack on that key. At a shared timestamp note-offs precede note-ons.
             active = {}

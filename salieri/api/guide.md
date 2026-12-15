@@ -64,9 +64,15 @@ tag 1:1 keys G4 1
   Every line is unique, so any line is a safe anchor for an exact-text edit.
 - Expressive words: dynamics `ppp pp p mp mf f ff fff`; flags `let_ring palm_mute hammer pull harmonic vibrato
   accent staccato`; settings `slide=up|down|in|out`, `bend=<tones, e.g. 1/2>`, `strum=down|up` (strum spreads
-  notes at the same onset). Dynamics are heard on all instruments; strum and let_ring are heard on fretted parts.
+  notes at the same onset). Strum and let_ring are heard on fretted parts.
   Other marks are kept and shown, and a fact
   `F_NOT_RENDERED` says which are not heard yet.
+- Write a dynamic after the duration, for example `verse 2:3 keys B4 1/2 mf`, or use `"dyn": "mf"` in JSON.
+  It applies to the whole chord and following attacks in that part until the next change, across sections
+  and repeats in playing order. Mark the first attack of a repeated section to set its opening level on
+  every pass. Distinct marks on simultaneous notes affect just those notes. The score prints changes,
+  including explicit mf.
+  Older imports can contain `vel=1`, `vel=2` or `vel=3` for playback alone. Written dynamics take precedence.
 - A fretted-instrument note sounds for its written duration. `let_ring` lets it ring on: an open string until it is
   struck again, a fretted note until it is struck again or the next chord symbol (where the hand moves).
 - Form: section ids in order; `|: ... :|` repeats (twice by default, `:|x3` for three times); `[1 ...] [2 ...]`
@@ -101,7 +107,7 @@ part, or a draft line), `message`, `hint`, and for invariants the `rule` text. C
 `INV_*` errors break an invariant; `W_*` warnings often signal a slip; `F_*` facts are plain measurements such as
 `F_LENGTH`, `F_REACH` (per fretted part: sounding range, notes per string, frets used, open strings, the
 widest fret spans among notes that sound together, held notes included; shown in summary), `F_VOICING` (fret span, open strings), `F_CHORD_TONES` (what a chord symbol implies versus what
-sounds), `F_PLACED`, `F_EMPTY_SECTION`, `F_NOT_RENDERED`.
+sounds), `F_PLACED`, `F_EMPTY_SECTION`, `F_DYNAMICS` (first 12 written changes), `F_NOT_RENDERED`.
 
 ## Instruments
 

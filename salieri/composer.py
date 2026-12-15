@@ -102,6 +102,9 @@ Score JSON (what you write; code turns it into exact notes):
 - Open strings ring until struck again or damped; fretted notes stop when their duration ends unless "ring": true.
 - Non-fretted parts: notes are {"p": "E4"}; a note may carry its own "d" or offset "dt".
 - strum: none | down | up. vel: 1 soft, 2 medium, 3 hard. Arpeggiate by writing separate events.
+- For requested dynamics write "dyn" on the event or note at each change (ppp, pp, p, mp, mf, f, ff, fff).
+  A mark sets that part's level until the next mark, across sections and repeats. Use "dyn" for visible marks,
+  including explicit "mf". A p–mf–p arc needs all three changes. Check the submitted score before claiming it.
 - Form: for anything with more than one section, add "sections" (written once each, in order) and "form" (the
   order they are played, repeats included), and give every event "sec" with t counted from that section's start:
   "sections": [{"name": "Intro", "bars": 4}, {"name": "A", "bars": 8, "label": "head"}, {"name": "B", "bars": 8}],

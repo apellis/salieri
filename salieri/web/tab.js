@@ -256,6 +256,13 @@
             }
           }
           y = bottom + 5 + STEM + 8;
+          const dynamics = geo.flatMap(g => (sec.bars[g.i].parts[p.id].dynamics || [])
+            .map(([o, mark]) => [g.at(o), mark]));
+          if (dynamics.length) {
+            for (const [x, mark] of dynamics)
+              svg.push(text(x, y + 10, mark, `class="dynamic" fill="${C.text}" font-family="serif" font-size="16" font-weight="bold" font-style="italic" text-anchor="middle"`));
+            y += 19;
+          }
         });
         // One transparent target per written bar, spanning the chords and all staves in the system.
         for (const g of geo) {

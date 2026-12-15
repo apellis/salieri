@@ -18,7 +18,7 @@ from xml.sax.saxutils import escape
 
 from salieri.music.instrument_presets import SOUNDFONT_PRESETS
 from salieri.music.pitch import Pitch
-from salieri.music.score import Part, Score, runs
+from salieri.music.score import Part, Score, dynamic_marks, runs
 
 DIV = 24  # MusicXML divisions per quarter note: 32nds (3) and triplet 16ths (4) both land on whole numbers
 PLAIN = [(96, "whole", 0), (72, "half", 1), (48, "half", 0), (36, "quarter", 1), (24, "quarter", 0),
@@ -352,8 +352,11 @@ def musicxml(score: Score, all_parts: bool = False) -> str | None:
     # shows exactly what the audio plays (performed() lays the same form end to end).
     notes_all, chords_all, spans = _layout(score)
     measures: list[tuple[int, int, str | None, bool]] = []  # (start, end, section label at its start, last in section)
+    directions = {}
     repeats: dict[int, int] = {}  # measure index -> times, on the first and last measure of a repeated run
     for sec, a, b, times in spans:
+        for (pid, t), marks in dynamic_marks([n for n in notes_all if a <= n.t < b]).items():
+            directions.setdefault(pid, []).append((_q(t), marks))
         nb = max(1, int(-(-(b - a) // bpb)))
         first = len(measures)
         for i in range(nb):
@@ -448,6 +451,12 @@ def musicxml(score: Score, all_parts: bool = False) -> str | None:
                            f"</direction-type></direction>")
             if pi == 0:
                 xml += [_harmony(c, t - m0) for t, c in chords if m0 <= t < m1]
+            for t, marks in directions.get(part.id, []):
+                if m0 <= t < m1:
+                    staff = "<staff>1</staff>" if grand else ""
+                    for mark in marks:  # dynamic_marks admits only the fixed MusicXML vocabulary
+                        xml.append(f'<direction placement="below"><direction-type><dynamics><{mark}/></dynamics>'
+                                   f'</direction-type><offset>{t - m0}</offset>{staff}</direction>')
             for si, voices in enumerate(staves):
                 staff = si + 1 if grand else None
                 base = 4 * si  # voices 1-4 on the upper staff, 5-8 on the lower

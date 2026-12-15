@@ -27,20 +27,19 @@ from salieri.music.pitch import (
     chord_tone_names,
     resolve_tuning,
 )
-from salieri.music.score import Note, Part, Score, Section
+from salieri.music.score import DYNAMICS, Note, Part, Score, Section, dynamic_marks, resolve_dynamics
 
 FORMAT = "salieri-score/0.1"
 TEXT_HEADER = "salieri-score 0.1"
 ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 MARKERS = ("segno", "coda", "to_coda", "fine", "ds_al_coda", "ds_al_fine", "dc_al_coda", "dc_al_fine")
 RESERVED = set(MARKERS) | {"chord", "section", "part", "form", "title", "tempo", "meter", "key"}
-DYNAMICS = {"ppp": 1, "pp": 1, "p": 1, "mp": 2, "mf": 2, "f": 3, "ff": 3, "fff": 3}
 FLAGS = ("let_ring", "palm_mute", "hammer", "pull", "harmonic", "vibrato", "accent", "staccato")
 VALUED = {"slide": ("up", "down", "in", "out"), "strum": ("down", "up"), "bend": None}
 DOC_KEYS = {"format", "title", "tempo", "meter", "key", "parts", "sections", "form"}
 PART_KEYS = {"id", "instrument", "tuning", "capo", "name"}
 SECTION_KEYS = {"id", "name", "bars", "tempo", "meter", "swing", "chords", "notes"}
-NOTE_KEYS = {"at", "part", "string", "fret", "pitch", "dur", "dyn", *FLAGS, *VALUED}
+NOTE_KEYS = {"at", "part", "string", "fret", "pitch", "dur", "dyn", "vel", *FLAGS, *VALUED}
 CHORD_KEYS = {"at", "symbol"}
 LIMITS = {"sections": 64, "bars": 2000, "notes": 50000, "text_bytes": 2_000_000}
 FRACTION_RE = re.compile(r"^\d+(?:/\d+)?$")
@@ -599,13 +598,20 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
             vel, ring, strum = 2, (False if inst.fretted else None), None  # sounds for its duration unless let_ring
             ok = True
             if n.get("dyn") is not None:
-                if n["dyn"] not in DYNAMICS:
+                if not isinstance(n["dyn"], str) or n["dyn"] not in DYNAMICS:
                     f.append(Finding("INV_PARSE", f"dyn {n['dyn']!r} is unknown", at=at,
                                      hint=f"Dynamics: {', '.join(DYNAMICS)}."))
                     ok = False
                 else:
-                    vel = DYNAMICS[n["dyn"]]
                     rec_n["dyn"] = n["dyn"]
+            # Older event scores used velocity alone. Keep it through draft migration without
+            # turning a sample layer into a printed p or f.
+            if "vel" in n:
+                if type(n["vel"]) is not int or n["vel"] not in (1, 2, 3):
+                    f.append(Finding("INV_PARSE", "vel must be 1, 2 or 3", at=at))
+                    ok = False
+                else:
+                    rec_n["vel"] = vel = n["vel"]
             for flag in FLAGS:
                 if n.get(flag) is None or n.get(flag) is False:
                     continue
@@ -656,7 +662,8 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
                 f.append(Finding("INV_PITCH", f"{written} is played twice at once by part {pid!r}", at=at))
                 continue
             onset_pitches.add(k3)
-            note = Note(pid, t, d, written, vel, string if inst.fretted else None, fret if inst.fretted else None, ring)
+            note = Note(pid, t, d, written, vel, string if inst.fretted else None, fret if inst.fretted else None,
+                        ring, dyn=rec_n.get("dyn"))
             if inst.fretted:
                 onset_strings[(pid, string, t)] = note
             if strum:
@@ -710,6 +717,7 @@ def check(doc: Any) -> tuple[dict | None, Score | None, list[Finding]]:
         return out_doc, None, f + facts
     score = Score(float(tempo), meter, parts, sorted(notes, key=lambda n: (n.t, n.strum_order)), [], sorted(chords),
                   {}, sections, played, cursor)
+    resolve_dynamics(score)
     facts = _facts(score, unrendered) + facts
     return out_doc, score, f + facts
 
@@ -751,6 +759,20 @@ def _facts(score: Score, unrendered: dict[str, int]) -> list[Finding]:
     secs = float(played) * 60 / score.tempo_bpm
     out.append(Finding("F_LENGTH", f"{fmt_frac(written)} bars written; the form plays {fmt_frac(played / bpb)} bars "
                                    f"({' '.join(score.form)}), {secs:.0f} s at {score.tempo_bpm:g} BPM"))
+    marked = [n for n in score.notes if n.dyn]
+    if marked:
+        labels = []
+        for s in score.sections:
+            changes = dynamic_marks([n for n in marked if s.start <= n.t < s.start + s.length])
+            for (pid, t), values in changes.items():
+                at = _locate(score, t)
+                labels.append(f"{s.name} {at['bar']}:{at['beat']} {pid} {'/'.join(values)}")
+                if len(labels) > 12:
+                    break
+            if len(labels) > 12:
+                break
+        out.append(Finding("F_DYNAMICS", "Written dynamics: " + ", ".join(labels[:12])
+                           + (", … (see draft for the rest)" if len(labels) > 12 else "")))
     for s in score.sections:
         if not any(s.start <= n.t < s.start + s.length for n in score.notes):
             out.append(Finding("F_EMPTY_SECTION", f"section {s.name!r} has no notes", at={"section": s.name}))
@@ -904,6 +926,8 @@ def _note_line(sid: str, n: dict) -> str:
     bits += [n["pitch"], n["dur"]]
     if n.get("dyn"):
         bits.append(n["dyn"])
+    if "vel" in n:
+        bits.append(f"vel={n['vel']}")
     bits += [flag for flag in FLAGS if n.get(flag)]
     bits += [f"{k}={n[k]}" for k in VALUED if n.get(k) is not None]
     return " ".join(bits)
@@ -1017,6 +1041,8 @@ def _parse_note(toks: list[str]) -> dict:
             n["dyn"] = tok
         elif tok in FLAGS:
             n[tok] = True
+        elif tok in ("vel=1", "vel=2", "vel=3"):
+            n["vel"] = int(tok[-1])
         elif "=" in tok:
             k, v = _kv(tok)
             if k not in VALUED:
@@ -1100,8 +1126,10 @@ def from_score(score: Score, title: str | None = None) -> dict:
                 nn["string"], nn["fret"] = n.string, n.fret
             nn["pitch"] = str(n.pitch)
             nn["dur"] = fmt_frac(min(n.d, start + length - n.t) / 4)
-            if n.vel != 2:
-                nn["dyn"] = {1: "p", 3: "f"}[n.vel]
+            if n.dyn:
+                nn["dyn"] = n.dyn
+            elif n.vel != 2:
+                nn["vel"] = n.vel
             if n.ring:
                 nn["let_ring"] = True
             if n.strum in ("down", "up"):

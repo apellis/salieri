@@ -111,7 +111,7 @@ def _report(findings: list[Finding], detail: str) -> CallToolResult:
     warns = [f.as_dict() for f in findings if f.severity == "warning"]
     facts = [f for f in findings if f.severity == "fact"]
     if detail == "summary":
-        keep = {"F_LENGTH", "F_NOT_RENDERED", "F_EMPTY_SECTION", "F_REACH"}
+        keep = {"F_LENGTH", "F_DYNAMICS", "F_NOT_RENDERED", "F_EMPTY_SECTION", "F_REACH"}
         shown = [f.as_dict() for f in facts if f.code in keep]
         counts: dict[str, int] = {}
         for f in facts:

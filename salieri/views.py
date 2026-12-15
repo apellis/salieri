@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from salieri.music.score import Part, Score, Section, runs
+from salieri.music.score import Part, Score, Section, dynamic_marks, runs
 
 MAX_WIDTH = 100  # characters of music per system in plain text, after the row labels
 
@@ -115,6 +115,8 @@ def layout(score: Score, played: bool = False) -> dict:
     sections = []
     spans = _played(score) if played else [(*sp, 1) for sp in _spans(score)]
     for sec, start, end, times in spans:
+        marks = dynamic_marks([n for n in score.notes if start <= n.t < end])
+        marked_parts = {pid for pid, _ in marks}
         rows_of = {p.id: _part_rows(score, p, start, end) for p in parts}
         nbars = max(1, int(-(-(end - start) // bpb)))
         bars = []
@@ -124,21 +126,31 @@ def layout(score: Score, played: bool = False) -> dict:
                             | {d.t for d in score.damps if t0 <= d.t < t1})
             top = ""
             rows = {p.id: [""] * rows_of[p.id][1] for p in parts}
+            dynamics = {pid: "" for pid in marked_parts}
             for t in onsets:
                 cells = {p.id: _cells(score, p, t, rows_of[p.id][1]) for p in parts}
                 label = chords.get(t, "")
-                w = max([len(label)] + [len(c) for cs in cells.values() for c in cs]) + 1
+                levels = {pid: "/".join(marks.get((pid, t), [])) for pid in marked_parts}
+                contents = [label, *levels.values()] + [c for cs in cells.values() for c in cs]
+                w = max(map(len, contents)) + 1
                 top += " " + f"{label:<{w}}"
+                for pid, level in levels.items():
+                    dynamics[pid] += " " + f"{level:<{w}}"
                 for p in parts:
                     rows[p.id] = [r + "-" + f"{c:-<{w}}" for r, c in zip(rows[p.id], cells[p.id])]
             if not onsets:
                 top = " " * 4
                 rows = {p.id: ["-" * 4] * rows_of[p.id][1] for p in parts}
-            bars.append({"top": top + " ", "rows": [[r + "-" for r in rows[p.id]] for p in parts]})
+            block = [[r + "-" for r in rows[p.id]] for p in parts]
+            for i, p in enumerate(parts):
+                if p.id in marked_parts:
+                    block[i].append(dynamics[p.id].ljust(len(top) + 1))
+            bars.append({"top": top + " ", "rows": block})
         sections.append({
             "heading": _heading(sec, score, times),
             "times": times,
-            "parts": [{"name": _name(p) if multi else None, "labels": rows_of[p.id][0]} for p in parts],
+            "parts": [{"name": _name(p) if multi else None,
+                       "labels": rows_of[p.id][0] + (["dyn"] if p.id in marked_parts else [])} for p in parts],
             "bars": bars,
         })
     return {"head": head, "sections": sections}
@@ -206,6 +218,7 @@ def tab_data(score: Score, fretted_only: bool = False) -> dict:
                   "strings": [x.name for x in reversed(p.tuning)] if p.fretted else []} for p in parts]
     sections = []
     for sec, start, end, times in _played(score):
+        marks = dynamic_marks([n for n in score.notes if start <= n.t < end])
         nbars = max(1, int(-(-(end - start) // bpb)))
         bars = []
         for b in range(nbars):
@@ -217,6 +230,10 @@ def tab_data(score: Score, fretted_only: bool = False) -> dict:
                          for n in score.notes if n.part == p.id and t0 <= n.t < t1]
                 damps = [{"o": float(d.t - t0), "s": d.string} for d in score.damps if d.part == p.id and t0 <= d.t < t1]
                 bar["parts"][p.id] = {"notes": notes, "damps": damps}
+                labels = [[float(t - t0), "/".join(values)] for (pid, t), values in marks.items()
+                          if pid == p.id and t0 <= t < t1]
+                if labels:
+                    bar["parts"][p.id]["dynamics"] = labels
             bars.append(bar)
         sections.append({"heading": _heading(sec, score, times), "times": times, "bars": bars})
     return {"beats": float(bpb), "meter": list(score.meter), "tempo": score.tempo_bpm, "parts": out_parts, "sections": sections}

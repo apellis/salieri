@@ -27,6 +27,9 @@ from salieri.music.pitch import Pitch
 from salieri.music.score import Note, Score
 
 SR = 48000
+# Sample layers change timbre, but some instruments have only one. Scale the attack and its tail
+# together, relative to mf. Leave the original gain untouched when the score has no marking.
+_DYNAMIC_GAIN = {"ppp": 0.25, "pp": 0.35, "p": 0.50, "mp": 0.71, "mf": 1.0, "f": 1.26, "ff": 1.58, "fff": 2.0}
 SAMPLES = pathlib.Path(__file__).resolve().parent.parent / "assets" / "samples"
 STD_STRINGS = ["LowE", "A", "D", "G", "B", "HighE"]  # low -> high, standard-tuning open pitches below
 STD_OPEN = [40, 45, 50, 55, 59, 64]
@@ -107,7 +110,7 @@ def _guitar_sample(instrument: str, n: Note, part_tuning: list[Pitch], vel: int)
 
 def _piano_sample(n: Note) -> tuple[pathlib.Path, float]:
     idx = _index("piano")
-    layer = {1: 1, 2: 2, 3: 4}.get(n.vel, 2)
+    layer = {1: 1, 2: 2, 3: 4}.get(n.sample_layer, 2)
     target = n.pitch.midi
     m, path = min(((k[2], p) for k, p in idx.items() if k[1] == layer), key=lambda c: abs(c[0] - target))
     return path, target - m
@@ -142,7 +145,7 @@ def _kf_sample(instrument: str, n: Note, rr: int) -> tuple[pathlib.Path, float] 
     idx = _kf_index(instrument)
     if not idx:
         return None
-    dyn = _KF_DYN[instrument].get(n.vel, "pp" if instrument == "bass" else "mf")
+    dyn = _KF_DYN[instrument].get(n.sample_layer, "pp" if instrument == "bass" else "mf")
     keys = [k for k in idx if k[0] == dyn] or list(idx)
     (_, m) = min(keys, key=lambda k: abs(k[1] - n.pitch.midi))
     paths = idx[(dyn, m)] if (dyn, m) in idx else idx[min(keys, key=lambda k: abs(k[1] - n.pitch.midi))]
@@ -234,7 +237,7 @@ def _jr_sample(n: Note) -> tuple[pathlib.Path, float] | None:
     idx = _jr_index()
     if not idx:
         return None
-    want = _JR_LAYER.get(n.vel, 4)
+    want = _JR_LAYER.get(n.sample_layer, 4)
     near = min({m for _, m in idx}, key=lambda m: abs(m - n.pitch.midi))
     layer = min((lay for lay, m in idx if m == near), key=lambda lay: abs(lay - want))
     return idx[(layer, near)], n.pitch.midi - near
@@ -409,6 +412,7 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
         part = score.parts[n.part]
         inst = part.instrument
         bus = buses[n.part]
+        dynamic_gain = _DYNAMIC_GAIN.get(n.sounding_dyn, 1.0)
         start = float(n.t) * spb
         written_end = start + float(n.d) * spb
         i0 = int(start * SR)
@@ -433,34 +437,34 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
                 gain = (0.95 if inst == "bass" else 0.8) * (10 ** (rng.uniform(-0.8, 0.8) / 20))
             else:
                 src = inst if inst == "nylon_guitar" else "steel_guitar"
-                path, shift = _guitar_sample(src, n, part.tuning, n.vel)
+                path, shift = _guitar_sample(src, n, part.tuning, n.sample_layer)
                 release = 0.035 if (nxt and stop == next_hit) else 0.09
                 gain = 0.9 * (10 ** (rng.uniform(-1.2, 1.2) / 20)) * (1.0 if n.is_open else 0.92)
             data = _shifted(path, round(shift, 4))
             length = min(len(data), int((stop - start + release) * SR))
-            place(bus, data, i0, length, release, stop - start + release < len(data) / SR, gain)
+            place(bus, data, i0, length, release, stop - start + release < len(data) / SR, gain * dynamic_gain)
         elif inst == "electric_piano" and (sampled := _jr_sample(n)) is not None:
             hold = written_end - start
             path, shift = sampled
             data = _shifted(path, round(shift, 4))
             release = 0.3 if n.pitch.midi < 62 else 0.2  # the damper: lower tines take longer to stop
             length = min(len(data), int((hold + release) * SR))
-            place(bus, data, i0, length, release, hold + release < len(data) / SR, _JR_GAIN)
+            place(bus, data, i0, length, release, hold + release < len(data) / SR, _JR_GAIN * dynamic_gain)
         elif inst == "electric_piano":
             hold = written_end - start
-            data = _epiano(n.pitch.midi, n.vel, round(min(hold + 0.3, 12.0), 2))
+            data = _epiano(n.pitch.midi, n.sample_layer, round(min(hold + 0.3, 12.0), 2))
             length = min(len(data), int((hold + 0.15) * SR))
-            place(bus, data, i0, length, 0.15, True, 1.0)
+            place(bus, data, i0, length, 0.15, True, dynamic_gain)
         elif inst == "synth_pad":
             hold = written_end - start
             attack, release = min(0.9, max(0.06, 0.4 * hold)), min(2.5, 0.6 + 0.3 * hold)
-            stereo = np.stack([_pad(n.pitch.midi, n.vel, round(hold, 3), attack, release, s) for s in (-1, 1)], 1)
-            place(bus, stereo, i0, len(stereo), 0, False, 1.0)
+            stereo = np.stack([_pad(n.pitch.midi, n.sample_layer, round(hold, 3), attack, release, s) for s in (-1, 1)], 1)
+            place(bus, stereo, i0, len(stereo), 0, False, dynamic_gain)
         else:
             path, shift = _piano_sample(n)
             data = _shifted(path, round(shift, 4))
             length = min(len(data), int((written_end - start + 0.28) * SR))
-            place(bus, data, i0, length, 0.28, written_end - start + 0.28 < len(data) / SR, 0.75)
+            place(bus, data, i0, length, 0.28, written_end - start + 0.28 < len(data) / SR, 0.75 * dynamic_gain)
 
     if any(sampled_parts.values()):
         soundfont.render_parts(SAMPLES / soundfont.BANK_FILE,
@@ -492,7 +496,10 @@ def render(score: Score, tail_s: float = 3.0) -> np.ndarray:
     nz = np.nonzero(np.max(np.abs(out), axis=1) > 1e-4)[0]
     if len(nz):
         out = out[: min(len(out), nz[-1] + int(0.2 * SR))]
-    out = _level(_highpass(out))
+    # Ride the master less aggressively when the score calls for contrasting levels.
+    levels = {n.sounding_dyn for n in score.notes if n.sounding_dyn}
+    out = _highpass(out)
+    out = _level(out, ratio=1.35) if len(levels) > 1 else _level(out)
     if len(out):
         level = np.max(np.abs(out), axis=1)
         active = out[level > 0.02 * float(level.max())] if level.max() > 0 else out

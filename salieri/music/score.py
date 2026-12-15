@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from itertools import groupby
 from typing import Any
 
 from .instrument_presets import MIDI_PITCH_RANGE, SOUNDFONT_PRESETS
@@ -21,6 +22,8 @@ RANGES = {"piano": (21, 108), "electric_piano": (28, 103), "synth_pad": (24, 108
           **dict.fromkeys(SOUNDFONT_PRESETS, MIDI_PITCH_RANGE)}
 INSTRUMENTS = FRETTED | RANGES.keys()
 MAX_FRET = 22
+# Recorded sample layers. Keep the written word separately: mf and an unmarked note share a layer.
+DYNAMICS = {"ppp": 1, "pp": 1, "p": 1, "mp": 2, "mf": 2, "f": 3, "ff": 3, "fff": 3}
 
 
 def frac(x: Any) -> Fraction:
@@ -68,6 +71,17 @@ class Note:
     ring: bool | None = None  # None = default (open strings ring, fretted notes stop at d)
     strum_order: int = 0
     strum: str = "none"
+    dyn: str | None = None  # only what the author put on this note
+    inherited_dyn: str | None = None
+
+    @property
+    def sounding_dyn(self) -> str | None:
+        return self.dyn or self.inherited_dyn
+
+    @property
+    def sample_layer(self) -> int:
+        # Keep the original velocity intact. An unmarked note can have different dynamics on each visit.
+        return DYNAMICS.get(self.sounding_dyn, self.vel)
 
     @property
     def is_open(self) -> bool:
@@ -119,6 +133,44 @@ class Score:
             if s.start <= t < s.start + s.length:
                 return s
         return None
+
+
+def resolve_dynamics(score: Score) -> None:
+    """Follow each part through the given timeline, across bar lines, rests and section boundaries.
+
+    Resolve again on the performed copies since repeats can enter at a different level. Distinct
+    simultaneous marks stay note-specific: there is no single new level to carry forward.
+    """
+    if not any(n.sounding_dyn for n in score.notes):
+        return
+    active = {}
+    for _, onset in groupby(score.notes, key=lambda n: n.t):
+        by_part = {}
+        for note in onset:
+            by_part.setdefault(note.part, []).append(note)
+        for pid, chord in by_part.items():
+            marks = {n.dyn for n in chord if n.dyn}
+            if len(marks) == 1:
+                active[pid] = next(iter(marks))
+            for n in chord:
+                if not n.dyn:
+                    n.inherited_dyn = active.get(pid)
+
+
+def dynamic_marks(notes: list[Note]) -> dict[tuple[str, Fraction], list[str]]:
+    """One label per change per part, for a single written section. Collapse chord duplicates."""
+    marks = {}
+    for n in notes:
+        if n.dyn in DYNAMICS:
+            group = marks.setdefault((n.part, n.t), [])
+            if n.dyn not in group:
+                group.append(n.dyn)
+    changes, previous = {}, {}
+    for (pid, t), values in marks.items():
+        if values != previous.get(pid):
+            changes[pid, t] = values
+        previous[pid] = values
+    return changes
 
 
 @dataclass
@@ -255,6 +307,10 @@ def canonicalize(raw: dict) -> tuple[Score | None, Report]:
         else:
             where = f"event {i} (beat {_fmt(t)}{', ' + ev['chord'] if ev.get('chord') else ''})"
         vel = _vel(ev.get("vel", 2))
+        dyn = ev.get("dyn")
+        if dyn is not None and (not isinstance(dyn, str) or dyn not in DYNAMICS):
+            rep.errors.append(f"{where}: dyn must be one of {', '.join(DYNAMICS)}")
+            return
         if vel is None:
             rep.errors.append(f"{where}: vel must be 1 (soft), 2 (medium) or 3 (hard), not {ev.get('vel')!r}")
             return
@@ -286,7 +342,7 @@ def canonicalize(raw: dict) -> tuple[Score | None, Report]:
                     if ev.get("x_damps", True):
                         damps.append(Damp(part.id, t, s))
                     continue
-                ev_notes.append(Note(pid, t, d, _fret_pitch(part, s, f), vel, s, f, ev.get("ring")))
+                ev_notes.append(Note(pid, t, d, _fret_pitch(part, s, f), vel, s, f, ev.get("ring"), dyn=dyn))
 
         for j, n in enumerate(ev.get("notes", []) or []):
             if not isinstance(n, dict):
@@ -301,6 +357,10 @@ def canonicalize(raw: dict) -> tuple[Score | None, Report]:
                 rep.errors.append(f"{where}: note {j} starts past the end of section {sec.name}")
                 continue
             nvel = _vel(n.get("vel", vel))
+            ndyn = n.get("dyn", dyn)
+            if ndyn is not None and (not isinstance(ndyn, str) or ndyn not in DYNAMICS):
+                rep.errors.append(f"{where}: note {j} dyn must be one of {', '.join(DYNAMICS)}")
+                continue
             if nvel is None:
                 rep.errors.append(f"{where}: note {j} vel must be 1, 2 or 3, not {n.get('vel')!r}")
                 continue
@@ -325,14 +385,14 @@ def canonicalize(raw: dict) -> tuple[Score | None, Report]:
                         rep.errors.append(
                             f"{where}: string {s} fret {f} in {part.tuning_name} sounds {actual}, not {written}")
                         continue
-                    ev_notes.append(Note(pid, nt, nd, written or actual, nvel, s, f, n.get("ring", ev.get("ring"))))
+                    ev_notes.append(Note(pid, nt, nd, written or actual, nvel, s, f, n.get("ring", ev.get("ring")), dyn=ndyn))
                 elif written is not None:
                     sf = _assign_string(part, written)
                     if sf is None:
                         rep.errors.append(f"{where}: {written} is not reachable on {part.instrument} in {part.tuning_name}")
                         continue
                     rep.facts.append(f"{where}: {written} had no string/fret; placed on string {sf[0]} fret {sf[1]}")
-                    ev_notes.append(Note(pid, nt, nd, written, nvel, sf[0], sf[1], n.get("ring", ev.get("ring"))))
+                    ev_notes.append(Note(pid, nt, nd, written, nvel, sf[0], sf[1], n.get("ring", ev.get("ring")), dyn=ndyn))
                 else:
                     rep.errors.append(f"{where}: note needs 'p' or 's'+'f'")
             else:
@@ -343,7 +403,7 @@ def canonicalize(raw: dict) -> tuple[Score | None, Report]:
                 if not lo <= written.midi <= hi:
                     rep.errors.append(f"{where}: {written} is outside the {part.instrument} range")
                     continue
-                ev_notes.append(Note(pid, nt, nd, written, nvel, ring=n.get("ring", ev.get("ring"))))
+                ev_notes.append(Note(pid, nt, nd, written, nvel, ring=n.get("ring", ev.get("ring")), dyn=ndyn))
 
         if part.fretted:
             _check_fretted_event(part, ev_notes, where, rep)
@@ -381,6 +441,7 @@ def canonicalize(raw: dict) -> tuple[Score | None, Report]:
 
     score = Score(tempo, (mn, md), parts, sorted(notes, key=lambda n: (n.t, n.strum_order)), damps, chords, raw,
                   sections, form if sections else [], cursor if sections else None)
+    resolve_dynamics(score)
     bars = score.length_beats / score.beats_per_bar
     if sections:
         played = sum((by_name[x].length for x in form if x in by_name), Fraction(0))
@@ -420,8 +481,10 @@ def performed(score: Score) -> Score:
         damps += [replace(d, t=d.t + shift) for d in score.damps if inside(d.t)]
         chords += [(t + shift, c) for t, c in score.chords if inside(t)]
         cursor += s.length
-    return Score(score.tempo_bpm, score.meter, score.parts, sorted(notes, key=lambda n: (n.t, n.strum_order)),
-                 damps, chords, score.raw, length=cursor)
+    heard = Score(score.tempo_bpm, score.meter, score.parts, sorted(notes, key=lambda n: (n.t, n.strum_order)),
+                  damps, chords, score.raw, length=cursor)
+    resolve_dynamics(heard)
+    return heard
 
 
 def is_lead_sheet(score: Score) -> bool:
